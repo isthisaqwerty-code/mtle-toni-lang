@@ -1,0 +1,1050 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MultiToneLangEdu (MTLE) — Живой ИИ-репетитор Toni Lang</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #f8fafc;
+      --surface: #ffffff;
+      --surface-soft: #f1f5f9;
+      --ink: #0f172a;
+      --ink-muted: #475569;
+      --border: #e2e8f0;
+      --blue: #2563eb;
+      --blue-soft: rgba(37, 99, 235, 0.09);
+      --orange: #ea580c;
+      --green: #16a34a;
+      --red: #dc2626;
+      --grid-line: rgba(148, 163, 184, 0.16);
+      --margin-line: rgba(244, 63, 94, 0.25);
+      --shadow-lg: 0 24px 60px -18px rgba(15, 23, 42, 0.14);
+      --shadow-md: 0 12px 32px -12px rgba(15, 23, 42, 0.1);
+    }
+
+    [data-theme="dark"] {
+      --bg: #090e1a;
+      --surface: #0f172a;
+      --surface-soft: #1e293b;
+      --ink: #f8fafc;
+      --ink-muted: #94a3b8;
+      --border: rgba(148, 163, 184, 0.18);
+      --blue: #60a5fa;
+      --blue-soft: rgba(96, 165, 250, 0.14);
+      --orange: #fb923c;
+      --green: #4ade80;
+      --red: #f87171;
+      --grid-line: rgba(148, 163, 184, 0.08);
+      --margin-line: rgba(244, 63, 94, 0.22);
+      --shadow-lg: 0 24px 60px -18px rgba(0, 0, 0, 0.55);
+      --shadow-md: 0 12px 32px -12px rgba(0, 0, 0, 0.45);
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html { scroll-behavior: smooth; }
+    body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--ink);
+      line-height: 1.55;
+      -webkit-font-smoothing: antialiased;
+      transition: background 0.25s ease, color 0.25s ease;
+    }
+
+    .container { max-width: 1180px; margin: 0 auto; padding: 0 24px; }
+
+    /* Navbar */
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 50;
+      backdrop-filter: blur(14px);
+      background: color-mix(in srgb, var(--bg) 82%, transparent);
+      border-bottom: 1px solid var(--border);
+    }
+    .nav {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      height: 68px;
+      gap: 16px;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 800;
+      font-size: 1.05rem;
+      letter-spacing: -0.02em;
+      text-decoration: none;
+      color: var(--ink);
+    }
+    .brand-badge {
+      width: 34px;
+      height: 34px;
+      border-radius: 10px;
+      background: linear-gradient(135deg, #2563eb, #0ea5e9);
+      display: grid;
+      place-items: center;
+      color: #fff;
+      font-weight: 900;
+      font-size: 0.9rem;
+      box-shadow: 0 8px 20px -6px rgba(37, 99, 235, 0.55);
+    }
+    .nav-links {
+      display: flex;
+      align-items: center;
+      gap: 24px;
+    }
+    .nav-links a {
+      text-decoration: none;
+      color: var(--ink-muted);
+      font-weight: 500;
+      font-size: 0.92rem;
+      transition: color 0.15s;
+    }
+    .nav-links a:hover { color: var(--ink); }
+    .nav-controls {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .lang-group {
+      display: inline-flex;
+      background: var(--surface-soft);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 3px;
+    }
+    .lang-btn {
+      border: none;
+      background: transparent;
+      color: var(--ink-muted);
+      font-weight: 600;
+      font-size: 0.78rem;
+      padding: 5px 9px;
+      border-radius: 7px;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+    .lang-btn.active {
+      background: var(--surface);
+      color: var(--ink);
+      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08);
+    }
+    .icon-btn {
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--ink);
+      width: 36px;
+      height: 36px;
+      border-radius: 10px;
+      cursor: pointer;
+      display: grid;
+      place-items: center;
+      font-size: 1rem;
+    }
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 10px 18px;
+      border-radius: 11px;
+      font-weight: 600;
+      font-size: 0.92rem;
+      text-decoration: none;
+      cursor: pointer;
+      border: 1px solid transparent;
+      transition: transform 0.15s ease, box-shadow 0.15s ease, background 0.15s;
+    }
+    .btn:hover { transform: translateY(-1px); }
+    .btn-primary {
+      background: var(--blue);
+      color: #fff;
+      box-shadow: 0 10px 26px -8px rgba(37, 99, 235, 0.55);
+    }
+    .btn-secondary {
+      background: var(--surface);
+      color: var(--ink);
+      border-color: var(--border);
+    }
+
+    /* Hero */
+    .hero {
+      padding: 64px 0 72px;
+      background-image:
+        linear-gradient(to right, var(--grid-line) 1px, transparent 1px),
+        linear-gradient(to bottom, var(--grid-line) 1px, transparent 1px);
+      background-size: 32px 32px;
+      border-bottom: 1px solid var(--border);
+    }
+    .hero-grid {
+      display: grid;
+      grid-template-columns: 1.05fr 1fr;
+      gap: 44px;
+      align-items: center;
+    }
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 14px;
+      border-radius: 999px;
+      background: var(--blue-soft);
+      color: var(--blue);
+      font-weight: 600;
+      font-size: 0.82rem;
+      margin-bottom: 18px;
+    }
+    .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--green);
+      box-shadow: 0 0 0 4px rgba(22, 163, 74, 0.2);
+    }
+    h1 {
+      font-size: clamp(2.2rem, 4.1vw, 3.35rem);
+      line-height: 1.08;
+      letter-spacing: -0.035em;
+      font-weight: 900;
+      margin-bottom: 18px;
+    }
+    .accent-text {
+      background: linear-gradient(135deg, #2563eb, #0ea5e9 55%, #ea580c);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+    .hero-sub {
+      font-size: 1.08rem;
+      color: var(--ink-muted);
+      max-width: 540px;
+      margin-bottom: 28px;
+    }
+    .hero-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-bottom: 28px;
+    }
+    .hero-stats {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 16px;
+      max-width: 500px;
+      padding-top: 20px;
+      border-top: 1px solid var(--border);
+    }
+    .stat-val {
+      font-size: 1.4rem;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      color: var(--ink);
+    }
+    .stat-lbl {
+      font-size: 0.78rem;
+      color: var(--ink-muted);
+    }
+
+    /* Interactive Notebook Preview Card */
+    .board-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 22px;
+      box-shadow: var(--shadow-lg);
+      overflow: hidden;
+    }
+    .board-topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 12px 16px;
+      border-bottom: 1px solid var(--border);
+      background: var(--surface-soft);
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .board-tabs {
+      display: flex;
+      gap: 6px;
+    }
+    .board-tab {
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--ink-muted);
+      font-size: 0.78rem;
+      font-weight: 600;
+      padding: 6px 11px;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+    .board-tab.active {
+      background: var(--surface);
+      color: var(--blue);
+      border-color: var(--border);
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.05);
+    }
+    .board-canvas {
+      position: relative;
+      padding: 22px 22px 16px 38px;
+      min-height: 310px;
+      background-image:
+        linear-gradient(to right, var(--grid-line) 1px, transparent 1px),
+        linear-gradient(to bottom, var(--grid-line) 1px, transparent 1px);
+      background-size: 24px 24px;
+    }
+    .board-canvas::before {
+      content: '';
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      left: 24px;
+      width: 2px;
+      background: var(--margin-line);
+    }
+    .demo-layout {
+      display: grid;
+      grid-template-columns: 0.95fr 1.15fr;
+      gap: 16px;
+      align-items: center;
+    }
+    .formula-pill {
+      display: inline-block;
+      padding: 8px 14px;
+      border-radius: 12px;
+      border: 2px solid var(--blue);
+      background: var(--blue-soft);
+      color: var(--blue);
+      font-family: 'JetBrains Mono', monospace;
+      font-weight: 600;
+      font-size: 0.95rem;
+      margin-bottom: 10px;
+    }
+    .demo-notes {
+      font-size: 0.88rem;
+      color: var(--ink);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .toni-caption {
+      margin-top: 14px;
+      padding: 12px 14px;
+      border-radius: 14px;
+      background: var(--surface-soft);
+      border: 1px solid var(--border);
+      display: flex;
+      gap: 12px;
+      align-items: flex-start;
+      font-size: 0.85rem;
+    }
+    .toni-avatar {
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, #2563eb, #38bdf8);
+      color: #fff;
+      font-weight: 800;
+      font-size: 0.78rem;
+      display: grid;
+      place-items: center;
+      flex-shrink: 0;
+    }
+    .draw-anim {
+      stroke-dasharray: 1;
+      stroke-dashoffset: 1;
+      animation: drawStroke 1.1s ease forwards;
+    }
+    @keyframes drawStroke {
+      to { stroke-dashoffset: 0; }
+    }
+
+    /* Sections */
+    section { padding: 76px 0; }
+    .section-head {
+      max-width: 680px;
+      margin-bottom: 42px;
+    }
+    .eyebrow {
+      font-size: 0.8rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--blue);
+      margin-bottom: 8px;
+    }
+    h2 {
+      font-size: clamp(1.7rem, 3vw, 2.35rem);
+      font-weight: 800;
+      letter-spacing: -0.03em;
+      line-height: 1.15;
+      margin-bottom: 12px;
+    }
+    .section-sub { color: var(--ink-muted); font-size: 1.02rem; }
+
+    /* Features Grid */
+    .cards-3 {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 20px;
+    }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 24px;
+      box-shadow: var(--shadow-md);
+      transition: transform 0.18s ease, border-color 0.18s ease;
+    }
+    .card:hover {
+      transform: translateY(-3px);
+      border-color: color-mix(in srgb, var(--blue) 45%, var(--border));
+    }
+    .card-icon {
+      width: 42px;
+      height: 42px;
+      border-radius: 12px;
+      background: var(--blue-soft);
+      color: var(--blue);
+      display: grid;
+      place-items: center;
+      font-size: 1.25rem;
+      margin-bottom: 14px;
+    }
+    .card h3 {
+      font-size: 1.08rem;
+      font-weight: 700;
+      margin-bottom: 8px;
+    }
+    .card p {
+      font-size: 0.92rem;
+      color: var(--ink-muted);
+    }
+
+    /* Comparison */
+    .compare-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 22px;
+    }
+    .compare-box {
+      border-radius: 20px;
+      padding: 28px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+    }
+    .compare-box.good {
+      border-color: color-mix(in srgb, var(--blue) 55%, var(--border));
+      background: linear-gradient(180deg, color-mix(in srgb, var(--blue) 6%, var(--surface)), var(--surface));
+    }
+    .compare-list {
+      list-style: none;
+      margin-top: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 11px;
+      font-size: 0.94rem;
+    }
+    .compare-list li {
+      display: flex;
+      gap: 10px;
+      align-items: flex-start;
+    }
+
+    /* Portals */
+    .portals-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 18px;
+    }
+    .portal-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 22px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 16px;
+    }
+    .port-tag {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.76rem;
+      padding: 4px 8px;
+      border-radius: 7px;
+      background: var(--surface-soft);
+      color: var(--ink-muted);
+      width: fit-content;
+    }
+
+    /* Tech Stack Strip */
+    .tech-strip {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 22px;
+      padding: 32px;
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 22px;
+    }
+    .tech-item strong {
+      display: block;
+      font-size: 1rem;
+      margin-bottom: 4px;
+    }
+    .tech-item span {
+      font-size: 0.86rem;
+      color: var(--ink-muted);
+    }
+
+    /* Footer */
+    footer {
+      border-top: 1px solid var(--border);
+      padding: 38px 0;
+      color: var(--ink-muted);
+      font-size: 0.88rem;
+    }
+    .footer-inner {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 16px;
+    }
+
+    @media (max-width: 960px) {
+      .hero-grid, .cards-3, .compare-grid, .portals-grid, .tech-strip, .demo-layout {
+        grid-template-columns: 1fr;
+      }
+      .nav-links { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="container nav">
+      <a class="brand" href="#">
+        <span class="brand-badge">ML</span>
+        <span>MultiToneLangEdu</span>
+      </a>
+      <nav class="nav-links">
+        <a href="#features" data-i18n="nav_features">Возможности</a>
+        <a href="#compare" data-i18n="nav_compare">Почему MTLE</a>
+        <a href="#portals" data-i18n="nav_portals">4 Портала</a>
+        <a href="#tech" data-i18n="nav_tech">Архитектура</a>
+      </nav>
+      <div class="nav-controls">
+        <div class="lang-group">
+          <button class="lang-btn active" onclick="setLang('ru')">RU</button>
+          <button class="lang-btn" onclick="setLang('uz')">UZ</button>
+          <button class="lang-btn" onclick="setLang('en')">EN</button>
+        </div>
+        <button class="icon-btn" id="themeBtn" onclick="toggleTheme()" title="Theme">🌙</button>
+        <a class="btn btn-primary" href="http://127.0.0.1:5173/" target="_blank" data-i18n="nav_cta">Открыть урок</a>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <section class="hero">
+      <div class="container hero-grid">
+        <div>
+          <div class="pill">
+            <span class="dot"></span>
+            <span data-i18n="hero_badge">AI-репетитор Toni Lang · RU / UZ / EN</span>
+          </div>
+          <h1 data-i18n="hero_title">
+            Объясняет как <span class="accent-text">Марк Робер</span>,<br />рисует как живой учитель
+          </h1>
+          <p class="hero-sub" data-i18n="hero_sub">
+            MultiToneLangEdu (MTLE) превращает любую тему или фото задачи в интерактивный урок на бесконечной тетрадной доске — с живым голосом, точными 2D/3D чертежами и мгновенными ответами на вопросы.
+          </p>
+          <div class="hero-actions">
+            <a class="btn btn-primary" href="http://127.0.0.1:5173/" target="_blank" data-i18n="cta_start">Запустить урок (Ученик) →</a>
+            <a class="btn btn-secondary" href="#portals" data-i18n="cta_b2b">Смотреть B2B-порталы</a>
+          </div>
+          <div class="hero-stats">
+            <div>
+              <div class="stat-val">0.55 с</div>
+              <div class="stat-lbl" data-i18n="stat_cache">Отклик из кэша R2</div>
+            </div>
+            <div>
+              <div class="stat-val">2D + 3D</div>
+              <div class="stat-lbl" data-i18n="stat_geo">Точный Евклидов движок</div>
+            </div>
+            <div>
+              <div class="stat-val">3 языка</div>
+              <div class="stat-lbl" data-i18n="stat_lang">Русский · O‘zbek · English</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="board-card">
+          <div class="board-topbar">
+            <div class="board-tabs">
+              <button class="board-tab active" onclick="showDemo('geo2d', this)" data-i18n="tab_2d">2D Геометрия</button>
+              <button class="board-tab" onclick="showDemo('geo3d', this)" data-i18n="tab_3d">3D Стереометрия</button>
+              <button class="board-tab" onclick="showDemo('photo', this)" data-i18n="tab_photo">Фото задачи</button>
+            </div>
+            <span style="font-family:'JetBrains Mono',monospace;font-size:0.75rem;color:var(--ink-muted)">#1 · Live SSE</span>
+          </div>
+          <div class="board-canvas" id="demoCanvas"></div>
+        </div>
+      </div>
+    </section>
+
+    <section id="features">
+      <div class="container">
+        <div class="section-head">
+          <div class="eyebrow" data-i18n="feat_eye">Что внутри платформы</div>
+          <h2 data-i18n="feat_title">Не чат-бот, а полноценный 1-на-1 урок на доске</h2>
+          <p class="section-sub" data-i18n="feat_sub">
+            Каждая деталь спроектирована так, чтобы ученик понимал суть с первого раза и не уходил со страницы.
+          </p>
+        </div>
+
+        <div class="cards-3">
+          <div class="card">
+            <div class="card-icon">📓</div>
+            <h3 data-i18n="f1_t">Бесконечная горизонтальная тетрадь</h3>
+            <p data-i18n="f1_p">Доска никогда не стирает прошлые шаги — она плавно перелистывается вправо, как аккуратный конспект ученика с навигатором по страницам.</p>
+          </div>
+          <div class="card">
+            <div class="card-icon">🎯</div>
+            <h3 data-i18n="f2_t">Стиль Марка Робера</h3>
+            <p data-i18n="f2_p">Никаких сухих канцеляризмов из учебника: сначала живой вопрос и бытовая аналогия, затем скрытый механизм, формула и «ага!»-разгадка.</p>
+          </div>
+          <div class="card">
+            <div class="card-icon">📐</div>
+            <h3 data-i18n="f3_t">Точная 2D и 3D геометрия</h3>
+            <p data-i18n="f3_p">Детерминированный движок строит высоты с 90°, биссектрисы с дугами, медианы с засечками, а также 3D-кубы, пирамиды, цилиндры, конусы и сферы.</p>
+          </div>
+          <div class="card">
+            <div class="card-icon">📸</div>
+            <h3 data-i18n="f4_t">Фото задачи → живой разбор</h3>
+            <p data-i18n="f4_p">Загрузите снимок интеграла или страницы учебника — мультимодальное зрение мгновенно распознает формулы и запустит пошаговый урок.</p>
+          </div>
+          <div class="card">
+            <div class="card-icon">🎙️</div>
+            <h3 data-i18n="f5_t">Живой голос и вопросы по ходу</h3>
+            <p data-i18n="f5_p">Единый мужской голос Toni Lang (Fish Audio S3 Pro + Edge Neural TTS). Ученик может обвести любой элемент маркером или нажать «Проще» / «Глубже».</p>
+          </div>
+          <div class="card">
+            <div class="card-icon">⚡</div>
+            <h3 data-i18n="f6_t">Адаптивная длина и кэш R2</h3>
+            <p data-i18n="f6_p">Thinking Frontier Decider сам выбирает глубину урока (от 1 до 16 шагов), а Cloudflare R2 кэширует аудио и уроки для мгновенного старта.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="compare" style="background: var(--surface-soft); border-top:1px solid var(--border); border-bottom:1px solid var(--border);">
+      <div class="container">
+        <div class="section-head">
+          <div class="eyebrow" data-i18n="cmp_eye">Сравнение подхода</div>
+          <h2 data-i18n="cmp_title">Почему ученики выбирают MTLE вместо обычного чата</h2>
+        </div>
+        <div class="compare-grid">
+          <div class="compare-box">
+            <h3 data-i18n="cmp_old_t">Обычный текстовый ИИ-чат</h3>
+            <ul class="compare-list">
+              <li>❌ <span data-i18n="cmp_o1">Выдаёт простыню сухого текста — ученик теряет внимание на 3-й строчке.</span></li>
+              <li>❌ <span data-i18n="cmp_o2">Нет синхронизации речи, формул и живых чертежей.</span></li>
+              <li>❌ <span data-i18n="cmp_o3">Геометрия и графики либо отсутствуют, либо ломаются в координатах.</span></li>
+              <li>❌ <span data-i18n="cmp_o4">Нет контроля усвоения, кабинетов учителя, директора и родителя.</span></li>
+            </ul>
+          </div>
+          <div class="compare-box good">
+            <h3 style="color:var(--blue)" data-i18n="cmp_new_t">MultiToneLangEdu (MTLE) + Toni Lang</h3>
+            <ul class="compare-list">
+              <li>✅ <span data-i18n="cmp_n1">Потоковый SSE-урок: формулы KaTeX и чертежи появляются синхронно с голосом.</span></li>
+              <li>✅ <span data-i18n="cmp_n2">Живой сторителлинг Марка Робера на русском, узбекском (латиница) и английском.</span></li>
+              <li>✅ <span data-i18n="cmp_n3">Точный 2D/3D Евклидов движок + нативный SVG + веб-поиск DDGS без галлюцинаций.</span></li>
+              <li>✅ <span data-i18n="cmp_n4">Готовая B2C + B2B экосистема: 4 роли, экспорт PDF-конспекта и единый кэш R2.</span></li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="portals">
+      <div class="container">
+        <div class="section-head">
+          <div class="eyebrow" data-i18n="p_eye">B2C + B2B Экосистема</div>
+          <h2 data-i18n="p_title">4 специализированных портала в единой системе</h2>
+          <p class="section-sub" data-i18n="p_sub">Каждая роль в школе и семье получает свой чистый интерфейс с синхронизацией в реальном времени.</p>
+        </div>
+        <div class="portals-grid">
+          <div class="portal-card">
+            <div>
+              <span class="port-tag">:5173 · B2C / School</span>
+              <h3 style="margin:12px 0 8px" data-i18n="p1_t">Ученик</h3>
+              <p style="font-size:0.88rem;color:var(--ink-muted)" data-i18n="p1_p">Интерактивная доска Toni Lang, загрузка фото задач, голос, микрофон, квизы и PDF-конспект.</p>
+            </div>
+            <a class="btn btn-primary" href="http://127.0.0.1:5173/" target="_blank" data-i18n="open_portal">Открыть →</a>
+          </div>
+          <div class="portal-card">
+            <div>
+              <span class="port-tag">:5174 · B2B</span>
+              <h3 style="margin:12px 0 8px" data-i18n="p2_t">Учитель</h3>
+              <p style="font-size:0.88rem;color:var(--ink-muted)" data-i18n="p2_p">Управление классом, журналы, домашние задания и аналитика пробелов по темам.</p>
+            </div>
+            <a class="btn btn-secondary" href="http://127.0.0.1:5174/" target="_blank" data-i18n="open_portal">Открыть →</a>
+          </div>
+          <div class="portal-card">
+            <div>
+              <span class="port-tag">:5175 · B2B Executive</span>
+              <h3 style="margin:12px 0 8px" data-i18n="p3_t">Директор</h3>
+              <p style="font-size:0.88rem;color:var(--ink-muted)" data-i18n="p3_p">Сводный KPI-дашборд школы, успеваемость параллелей, нагрузка и пилотные заявки.</p>
+            </div>
+            <a class="btn btn-secondary" href="http://127.0.0.1:5175/" target="_blank" data-i18n="open_portal">Открыть →</a>
+          </div>
+          <div class="portal-card">
+            <div>
+              <span class="port-tag">:5176 · Family</span>
+              <h3 style="margin:12px 0 8px" data-i18n="p4_t">Родитель</h3>
+              <p style="font-size:0.88rem;color:var(--ink-muted)" data-i18n="p4_p">Прогресс ребёнка, пройденные уроки, оценки и рекомендации без лишнего шума.</p>
+            </div>
+            <a class="btn btn-secondary" href="http://127.0.0.1:5176/" target="_blank" data-i18n="open_portal">Открыть →</a>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="tech" style="padding-top:16px">
+      <div class="container">
+        <div class="tech-strip">
+          <div class="tech-item">
+            <strong>Multi-Model AI Pipeline</strong>
+            <span data-i18n="t1">Thinking Frontier Decider → Meta Muse Ember → Cerebras SVG Verifier → Groq Scriptwriter.</span>
+          </div>
+          <div class="tech-item">
+            <strong>Cloudflare R2 Cache</strong>
+            <span data-i18n="t2">Ускорение повторных уроков и аудио с 10.9 с до 0.55 с с нулевым расходом токенов.</span>
+          </div>
+          <div class="tech-item">
+            <strong>Neural Voice + STT</strong>
+            <span data-i18n="t3">Fish Audio S3 Pro + Edge Neural TTS + Whisper Turbo STT с блокировкой единого тембра.</span>
+          </div>
+          <div class="tech-item">
+            <strong>Production Ready</strong>
+            <span data-i18n="t4">Антибот-защита, KaTeX LRU-кэш, Wi-Fi LAN доступ и готовность к Go-бэкенду на 500+ учеников.</span>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="container footer-inner">
+      <div><strong>MultiToneLangEdu (MTLE)</strong> · Toni Lang Interactive AI Tutor</div>
+      <div data-i18n="footer_right">B2C & B2B EdTech Platform · RU / UZ / EN</div>
+    </div>
+  </footer>
+
+  <script>
+    const I18N = {
+      ru: {
+        nav_features: 'Возможности',
+        nav_compare: 'Почему MTLE',
+        nav_portals: '4 Портала',
+        nav_tech: 'Архитектура',
+        nav_cta: 'Открыть урок',
+        hero_badge: 'AI-репетитор Toni Lang · RU / UZ / EN',
+        hero_title: 'Объясняет как <span class="accent-text">Марк Робер</span>,<br />рисует как живой учитель',
+        hero_sub: 'MultiToneLangEdu (MTLE) превращает любую тему или фото задачи в интерактивный урок на бесконечной тетрадной доске — с живым голосом, точными 2D/3D чертежами и мгновенными ответами на вопросы.',
+        cta_start: 'Запустить урок (Ученик) →',
+        cta_b2b: 'Смотреть B2B-порталы',
+        stat_cache: 'Отклик из кэша R2',
+        stat_geo: 'Точный Евклидов движок',
+        stat_lang: 'Русский · O‘zbek · English',
+        tab_2d: '2D Геометрия',
+        tab_3d: '3D Стереометрия',
+        tab_photo: 'Фото задачи',
+        feat_eye: 'Что внутри платформы',
+        feat_title: 'Не чат-бот, а полноценный 1-на-1 урок на доске',
+        feat_sub: 'Каждая деталь спроектирована так, чтобы ученик понимал суть с первого раза и не уходил со страницы.',
+        f1_t: 'Бесконечная горизонтальная тетрадь',
+        f1_p: 'Доска никогда не стирает прошлые шаги — она плавно перелистывается вправо, как аккуратный конспект ученика с навигатором по страницам.',
+        f2_t: 'Стиль Марка Робера',
+        f2_p: 'Никаких сухих канцеляризмов из учебника: сначала живой вопрос и бытовая аналогия, затем скрытый механизм, формула и «ага!»-разгадка.',
+        f3_t: 'Точная 2D и 3D геометрия',
+        f3_p: 'Детерминированный движок строит высоты с 90°, биссектрисы с дугами, медианы с засечками, а также 3D-кубы, пирамиды, цилиндры, конусы и сферы.',
+        f4_t: 'Фото задачи → живой разбор',
+        f4_p: 'Загрузите снимок интеграла или страницы учебника — мультимодальное зрение мгновенно распознает формулы и запустит пошаговый урок.',
+        f5_t: 'Живой голос и вопросы по ходу',
+        f5_p: 'Единый мужской голос Toni Lang (Fish Audio S3 Pro + Edge Neural TTS). Ученик может обвести любой элемент маркером или нажать «Проще» / «Глубже».',
+        f6_t: 'Адаптивная длина и кэш R2',
+        f6_p: 'Thinking Frontier Decider сам выбирает глубину урока (от 1 до 16 шагов), а Cloudflare R2 кэширует аудио и уроки для мгновенного старта.',
+        cmp_eye: 'Сравнение подхода',
+        cmp_title: 'Почему ученики выбирают MTLE вместо обычного чата',
+        cmp_old_t: 'Обычный текстовый ИИ-чат',
+        cmp_o1: 'Выдаёт простыню сухого текста — ученик теряет внимание на 3-й строчке.',
+        cmp_o2: 'Нет синхронизации речи, формул и живых чертежей.',
+        cmp_o3: 'Геометрия и графики либо отсутствуют, либо ломаются в координатах.',
+        cmp_o4: 'Нет контроля усвоения, кабинетов учителя, директора и родителя.',
+        cmp_new_t: 'MultiToneLangEdu (MTLE) + Toni Lang',
+        cmp_n1: 'Потоковый SSE-урок: формулы KaTeX и чертежи появляются синхронно с голосом.',
+        cmp_n2: 'Живой сторителлинг Марка Робера на русском, узбекском (латиница) и английском.',
+        cmp_n3: 'Точный 2D/3D Евклидов движок + нативный SVG + веб-поиск DDGS без галлюцинаций.',
+        cmp_n4: 'Готовая B2C + B2B экосистема: 4 роли, экспорт PDF-конспекта и единый кэш R2.',
+        p_eye: 'B2C + B2B Экосистема',
+        p_title: '4 специализированных портала в единой системе',
+        p_sub: 'Каждая роль в школе и семье получает свой чистый интерфейс с синхронизацией в реальном времени.',
+        p1_t: 'Ученик',
+        p1_p: 'Интерактивная доска Toni Lang, загрузка фото задач, голос, микрофон, квизы и PDF-конспект.',
+        p2_t: 'Учитель',
+        p2_p: 'Управление классом, журналы, домашние задания и аналитика пробелов по темам.',
+        p3_t: 'Директор',
+        p3_p: 'Сводный KPI-дашборд школы, успеваемость параллелей, нагрузка и пилотные заявки.',
+        p4_t: 'Родитель',
+        p4_p: 'Прогресс ребёнка, пройденные уроки, оценки и рекомендации без лишнего шума.',
+        open_portal: 'Открыть →',
+        t1: 'Thinking Frontier Decider → Meta Muse Ember → Cerebras SVG Verifier → Groq Scriptwriter.',
+        t2: 'Ускорение повторных уроков и аудио с 10.9 с до 0.55 с с нулевым расходом токенов.',
+        t3: 'Fish Audio S3 Pro + Edge Neural TTS + Whisper Turbo STT с блокировкой единого тембра.',
+        t4: 'Антибот-защита, KaTeX LRU-кэш, Wi-Fi LAN доступ и готовность к Go-бэкенду на 500+ учеников.',
+        footer_right: 'B2C & B2B EdTech Platform · RU / UZ / EN'
+      },
+      uz: {
+        nav_features: 'Imkoniyatlar',
+        nav_compare: 'Nega MTLE',
+        nav_portals: '4 Portal',
+        nav_tech: 'Arxitektura',
+        nav_cta: 'Darsni ochish',
+        hero_badge: 'AI-repetitor Toni Lang · RU / UZ / EN',
+        hero_title: '<span class="accent-text">Mark Rober</span> uslubida tushuntiradi,<br />jonli ustozdek chizadi',
+        hero_sub: 'MultiToneLangEdu (MTLE) har qanday mavzu yoki masala rasmini cheksiz daftar doskasidagi jonli darsga aylantiradi — ovozli tushuntirish, aniq 2D/3D chizmalar va tezkor savol-javob bilan.',
+        cta_start: 'Darsni boshlash (O‘quvchi) →',
+        cta_b2b: 'B2B portallarni ko‘rish',
+        stat_cache: 'R2 keshdan javob',
+        stat_geo: 'Aniq Evklid dvigateli',
+        stat_lang: 'O‘zbek · Русский · English',
+        tab_2d: '2D Geometriya',
+        tab_3d: '3D Stereometriya',
+        tab_photo: 'Masala rasmi',
+        feat_eye: 'Platforma ichida nima bor',
+        feat_title: 'Oddiy chat-bot emas, haqiqiy 1-ga-1 jonli doska darsi',
+        feat_sub: 'Har bir detal o‘quvchi mavzuni birinchi martadayoq tushunishi uchun ishlab chiqilgan.',
+        f1_t: 'Cheksiz gorizontal daftar',
+        f1_p: 'Doska oldingi qadamlarni o‘chirmaydi — o‘ngga silliq surilib, toza konspekt yaratadi.',
+        f2_t: 'Mark Rober uslubi',
+        f2_p: 'Quruq darslik tili yo‘q: avval qiziqarli savol va hayotiy misol, keyin yashirin qoida va aniq isbot.',
+        f3_t: 'Aniq 2D va 3D geometriya',
+        f3_p: 'Balandlik (90°), bissektrisa, mediana, shuningdek 3D kub, piramida, silindr, konus va shar aniq chiziladi.',
+        f4_t: 'Rasm yuklash → jonli yechim',
+        f4_p: 'Integral yoki kitob sahifasini rasmga olib yuklang — Vision AI uni darhol o‘qib, qadam-baqadam yechadi.',
+        f5_t: 'Jonli ovoz va doskada savollar',
+        f5_p: 'Yagona Toni Lang ovozi (Fish Audio S3 Pro + Edge TTS). O‘quvchi marker bilan chizib «Soddaroq» deb so‘rashi mumkin.',
+        f6_t: 'Moslashuvchan dars va R2 kesh',
+        f6_p: 'Thinking Frontier Decider dars uzunligini o‘zi tanlaydi (1–16 qadam), Cloudflare R2 esa darslarni 0.55 soniyada ochadi.',
+        cmp_eye: 'Taqqoslash',
+        cmp_title: 'Nega o‘quvchilar oddiy chat o‘rniga MTLE ni tanlaydi',
+        cmp_old_t: 'Oddiy matnli AI chat',
+        cmp_o1: 'Uzun quruq matn chiqaradi — o‘quvchi 3-qatorda zerikadi.',
+        cmp_o2: 'Ovoz, formulalar va jonli chizmalar sinxronlashmagan.',
+        cmp_o3: 'Geometriya chizmalari yo‘q yoki koordinatalari buzilib ketadi.',
+        cmp_o4: 'O‘qituvchi, direktor va ota-ona nazorat kabinetlari yo‘q.',
+        cmp_new_t: 'MultiToneLangEdu (MTLE) + Toni Lang',
+        cmp_n1: 'Jonli SSE oqimi: KaTeX formulalari va chizmalar ovoz bilan birga paydo bo‘ladi.',
+        cmp_n2: 'O‘zbek (lotin), rus va ingliz tillarida Mark Rober uslubidagi sodda nutq.',
+        cmp_n3: 'Aniq 2D/3D Evklid dvigateli + nativ SVG + DDGS internet qidiruvi.',
+        cmp_n4: 'Tayyor B2C + B2B ekotizim: 4 ta rol, PDF konspekt va umumiy R2 kesh.',
+        p_eye: 'B2C + B2B Ekotizim',
+        p_title: 'Yagona tizimdagi 4 ta maxsus portal',
+        p_sub: 'Maktab va oiladagi har bir foydalanuvchi uchun real vaqtda sinxronlangan qulay interfeys.',
+        p1_t: 'O‘quvchi',
+        p1_p: 'Toni Lang jonli doskasi, rasm yuklash, ovozli savollar, testlar va PDF konspekt.',
+        p2_t: 'O‘qituvchi',
+        p2_p: 'Sinf boshqaruvi, jurnal, uy vazifalari va mavzular bo‘yicha tahlil.',
+        p3_t: 'Direktor',
+        p3_p: 'Maktab KPI paneli, sinflar natijalari va B2B pilot arizalari.',
+        p4_t: 'Ota-ona',
+        p4_p: 'Farzandning o‘zlashtirishi, o‘tilgan darslar va baholar monitoringi.',
+        open_portal: 'Ochish →',
+        t1: 'Thinking Frontier Decider → Meta Muse Ember → Cerebras SVG Verifier → Groq Scriptwriter.',
+        t2: 'Takroriy dars va audio 10.9 soniyadan 0.55 soniyagacha tezlashadi (0 token sarfi).',
+        t3: 'Fish Audio S3 Pro + Edge Neural TTS + Whisper Turbo STT.',
+        t4: 'Anti-bot himoya, KaTeX LRU kesh, Wi-Fi LAN kirish va 500+ o‘quvchi uchun Go-server tayyorligi.',
+        footer_right: 'B2C & B2B EdTech Platforma · UZ / RU / EN'
+      },
+      en: {
+        nav_features: 'Features',
+        nav_compare: 'Why MTLE',
+        nav_portals: '4 Portals',
+        nav_tech: 'Architecture',
+        nav_cta: 'Launch Lesson',
+        hero_badge: 'Toni Lang AI Tutor · EN / RU / UZ',
+        hero_title: 'Explains like <span class="accent-text">Mark Rober</span>,<br />draws like a live tutor',
+        hero_sub: 'MultiToneLangEdu (MTLE) turns any topic or photo of a problem into an interactive lesson on an infinite horizontal notebook — with neural voice, exact 2D/3D geometry, and mid-lesson Q&A.',
+        cta_start: 'Start Lesson (Student) →',
+        cta_b2b: 'Explore B2B Portals',
+        stat_cache: 'R2 Cache Response',
+        stat_geo: 'Exact Euclidean Engine',
+        stat_lang: 'English · Russian · Uzbek',
+        tab_2d: '2D Geometry',
+        tab_3d: '3D Stereometry',
+        tab_photo: 'Photo Solver',
+        feat_eye: 'Inside the Platform',
+        feat_title: 'Not a chatbot — a real 1-on-1 whiteboard session',
+        feat_sub: 'Every detail is engineered so students grasp the "why" immediately and stay hooked.',
+        f1_t: 'Infinite Horizontal Notebook',
+        f1_p: 'Nothing gets erased — the canvas glides smoothly right like a student’s own master notebook with instant page navigation.',
+        f2_t: 'Mark Rober Storytelling',
+        f2_p: 'Zero dry textbook clichés: curiosity hook → everyday analogy → hidden trick → visual proof → aha payoff.',
+        f3_t: 'Exact 2D & 3D Geometry',
+        f3_p: 'Deterministic TypeScript engine draws altitudes (90°), angle bisectors, medians, plus 3D cubes, pyramids, cylinders, cones, and spheres.',
+        f4_t: 'Photo → Live Walkthrough',
+        f4_p: 'Upload a photo of an integral or textbook page — multimodal Vision OCR reads it and streams a step-by-step board lesson.',
+        f5_t: 'Consistent Neural Voice & Interrupts',
+        f5_p: 'Unified Toni Lang voice (Fish Audio S3 Pro + Edge Neural TTS). Circle any element on the board or tap Simpler / Deeper anytime.',
+        f6_t: 'Adaptive Depth & R2 Global Cache',
+        f6_p: 'Thinking Frontier Decider chooses 1–16 steps dynamically, while Cloudflare R2 caches audio & lessons for 0.55s replay.',
+        cmp_eye: 'Comparison',
+        cmp_title: 'Why students stick with MTLE over text chatbots',
+        cmp_old_t: 'Generic Text AI Chat',
+        cmp_o1: 'Dumps a wall of dry text — students zone out by line three.',
+        cmp_o2: 'No synchronization between voice, math formulas, and drawings.',
+        cmp_o3: 'Geometry diagrams are missing or visually broken.',
+        cmp_o4: 'No teacher, director, or parent portals for schools.',
+        cmp_new_t: 'MultiToneLangEdu (MTLE) + Toni Lang',
+        cmp_n1: 'Live SSE streaming: KaTeX equations and diagrams animate in lockstep with voice.',
+        cmp_n2: 'Warm Mark Rober explanations in English, Russian, and Latin Uzbek.',
+        cmp_n3: 'Exact 2D/3D Euclidean engine + native SVG + live DDGS web grounding.',
+        cmp_n4: 'Full B2C + B2B suite: 4 role portals, PDF notes export, and shared R2 cache.',
+        p_eye: 'B2C + B2B Ecosystem',
+        p_title: '4 Role-Specific Portals in One Platform',
+        p_sub: 'Every stakeholder in a school or family gets a focused, real-time workspace.',
+        p1_t: 'Student',
+        p1_p: 'Interactive Toni Lang whiteboard, photo upload, voice Q&A, mastery quizzes, and PDF notes.',
+        p2_t: 'Teacher',
+        p2_p: 'Class rosters, gradebooks, assignments, and topic-level gap analytics.',
+        p3_t: 'Director',
+        p3_p: 'School-wide KPI dashboard, grade performance, and B2B pilot management.',
+        p4_t: 'Parent',
+        p4_p: 'Clear view of child progress, completed sessions, and grades.',
+        open_portal: 'Open →',
+        t1: 'Thinking Frontier Decider → Meta Muse Ember → Cerebras SVG Verifier → Groq Scriptwriter.',
+        t2: 'Accelerates repeat lessons & TTS from 10.9s to 0.55s at zero LLM token cost.',
+        t3: 'Fish Audio S3 Pro + Edge Neural TTS + Whisper Turbo STT with locked timbre.',
+        t4: 'Anti-bot protection, KaTeX LRU cache, Wi-Fi LAN access, and Go backend ready for 500+ students.',
+        footer_right: 'B2C & B2B EdTech Platform · EN / RU / UZ'
+      }
+    };
+
+    const DEMOS = {
+      geo2d: {
+        formula: 'AD ⊥ BC · AE · AF',
+        notes: [
+          'Высота AD — кратчайший путь (90°)',
+          'Биссектриса AE — делит угол пополам',
+          'Медиана AF — бьёт точно в центр BC'
+        ],
+        speech: '«Смотри: в неравнобедренном треугольнике высота, биссектриса и медиана падают в три разные точки — и движок строит каждую с точностью до пикселя!»',
+        svg: `<svg viewBox="0 0 320 220" width="100%" height="205">
+          <polygon class="draw-anim" pathLength="1" points="110,28 38,188 282,188" fill="rgba(37,99,235,0.08)" stroke="#2563eb" stroke-width="2.5" stroke-linejoin="round"/>
+          <line class="draw-anim" pathLength="1" x1="110" y1="28" x2="110" y2="188" stroke="#dc2626" stroke-width="2.4"/>
+          <rect x="110" y="176" width="12" height="12" fill="none" stroke="#dc2626" stroke-width="1.8"/>
+          <line class="draw-anim" pathLength="1" x1="110" y1="28" x2="146" y2="188" stroke="#2563eb" stroke-width="2.2"/>
+          <line class="draw-anim" pathLength="1" x1="110" y1="28" x2="160" y2="188" stroke="#16a34a" stroke-width="2.4"/>
+          <circle cx="110" cy="28" r="3.5" fill="#0f172a"/><text x="110" y="17" text-anchor="middle" font-size="13" font-weight="700" fill="currentColor">A</text>
+          <text x="26" y="198" font-size="13" font-weight="700" fill="currentColor">B</text>
+          <text x="288" y="198" font-size="13" font-weight="700" fill="currentColor">C</text>
+          <text x="110" y="206" text-anchor="middle" font-size="13" font-weight="700" fill="#dc2626">D</text>
+          <text x="144" y="206" text-anchor="middle" font-size="13" font-weight="700" fill="#2563eb">E</text>
+          <text x="166" y="206" text-anchor="middle" font-size="13" font-weight="700" fill="#16a34a">F</text>
+        </svg>`
+      },
+      geo3d: {
+        formula: 'd = √(a² + b² + c²)',
+        notes: [
+          'Затенённые 3D-грани + пунктир сзади',
+          'Пространственная диагональ d',
+          'Куб, пирамида, цилиндр, конус, шар'
+        ],
+        speech: '«Представь, что ты натягиваешь нитку из ближнего нижнего угла коробки прямо в дальний верхний — вот откуда в 3D появляется третья координата!»',
+        svg: `<svg viewBox="0 0 320 220" width="100%" height="205">
+          <polygon points="75,78 205,78 255,44 125,44" fill="rgba(37,99,235,0.14)"/>
+          <polygon points="205,78 255,44 255,150 205,184" fill="rgba(37,99,235,0.1)"/>
+          <polygon points="75,78 205,78 205,184 75,184" fill="rgba(37,99,235,0.06)"/>
+          <line x1="75" y1="184" x2="125" y2="150" stroke="#2563eb" stroke-width="1.6" stroke-dasharray="5 4" opacity="0.6"/>
+          <line x1="125" y1="150" x2="255" y2="150" stroke="#2563eb" stroke-width="1.6" stroke-dasharray="5 4" opacity="0.6"/>
+          <line x1="125" y1="150" x2="125" y2="44" stroke="#2563eb" stroke-width="1.6" stroke-dasharray="5 4" opacity="0.6"/>
+          <path class="draw-anim" pathLength="1" d="M 75 184 L 205 184 L 205 78 L 75 78 Z M 75 78 L 125 44 L 255 44 L 255 150 L 205 184 M 205 78 L 255 44" fill="none" stroke="#2563eb" stroke-width="2.4" stroke-linejoin="round"/>
+          <line class="draw-anim" pathLength="1" x1="75" y1="184" x2="255" y2="44" stroke="#dc2626" stroke-width="2.4" stroke-dasharray="6 4"/>
+          <text x="140" y="202" text-anchor="middle" font-size="13" font-weight="700" fill="#2563eb">a</text>
+          <text x="60" y="132" text-anchor="middle" font-size="13" font-weight="700" fill="#ea580c">c</text>
+          <text x="242" y="176" font-size="13" font-weight="700" fill="#16a34a">b</text>
+          <text x="155" y="106" font-size="14" font-weight="800" fill="#dc2626">d</text>
+        </svg>`
+      },
+      photo: {
+        formula: '∫₋₂² (1 + x²)/(1 + 2ˣ) dx',
+        notes: [
+          '1. Vision OCR читает фото за 1.8 с',
+          '2. Трюк симметрии: x → −x',
+          '3. Складываем 2I → ответ 14/3'
+        ],
+        speech: '«Выглядит страшно, правда? Но смотри на пределы от −2 до 2 — это скрытая подсказка! Переверни x в −x, и вся дробь 1 + 2ˣ просто исчезнет!»',
+        svg: `<svg viewBox="0 0 320 220" width="100%" height="205">
+          <rect x="20" y="24" width="280" height="58" rx="12" fill="rgba(37,99,235,0.08)" stroke="#2563eb" stroke-width="1.8"/>
+          <text x="160" y="58" text-anchor="middle" font-size="16" font-weight="700" fill="#2563eb">I(x) + I(−x) = 1 + x²</text>
+          <path class="draw-anim" pathLength="1" d="M 160 88 L 160 120" stroke="#ea580c" stroke-width="2.4" marker-end="url(#arr)"/>
+          <rect x="44" y="128" width="232" height="58" rx="12" fill="rgba(22,163,74,0.1)" stroke="#16a34a" stroke-width="2"/>
+          <text x="160" y="162" text-anchor="middle" font-size="17" font-weight="800" fill="#16a34a">I = ∫₀² (1 + x²) dx = 14/3</text>
+        </svg>`
+      }
+    };
+
+    function showDemo(key, btn) {
+      if (btn) {
+        document.querySelectorAll('.board-tab').forEach((b) => b.classList.remove('active'));
+        btn.classList.add('active');
+      }
+      const d = DEMOS[key];
+      document.getElementById('demoCanvas').innerHTML = `
+        <div class="demo-layout">
+          <div>
+            <div class="formula-pill">${d.formula}</div>
+            <div class="demo-notes">
+              ${d.notes.map((n) => `<div>• ${n}</div>`).join('')}
+            </div>
+          </div>
+          <div>${d.svg}</div>
+        </div>
+        <div class="toni-caption">
+          <div class="toni-avatar">TL</div>
+          <div><strong>Toni Lang:</strong> ${d.speech}</div>
+        </div>
+      `;
+    }
+
+    function setLang(lang) {
+      document.querySelectorAll('.lang-btn').forEach((b) => {
+        b.classList.toggle('active', b.textContent.toLowerCase() === lang);
+      });
+      const dict = I18N[lang] || I18N.ru;
+      document.querySelectorAll('[data-i18n]').forEach((el) => {
+        const k = el.getAttribute('data-i18n');
+        if (dict[k]) el.innerHTML = dict[k];
+      });
+      document.documentElement.lang = lang;
+    }
+
+    function toggleTheme() {
+      const root = document.documentElement;
+      const isDark = root.getAttribute('data-theme') === 'dark';
+      root.setAttribute('data-theme', isDark ? 'light' : 'dark');
+      document.getElementById('themeBtn').textContent = isDark ? '🌙' : '☀️';
+    }
+
+    showDemo('geo2d');
+  </script>
+</body>
+</html>
