@@ -518,6 +518,134 @@
       gap: 16px;
     }
 
+    /* Live Multi-Subject Demo Studio */
+    .studio-wrap {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 24px;
+      box-shadow: var(--shadow-lg);
+      overflow: hidden;
+    }
+    .studio-head {
+      padding: 20px 24px;
+      border-bottom: 1px solid var(--border);
+      background: var(--surface-soft);
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .subject-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .subj-chip {
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--ink);
+      font-size: 0.82rem;
+      font-weight: 600;
+      padding: 7px 13px;
+      border-radius: 999px;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .subj-chip:hover {
+      border-color: var(--blue);
+      color: var(--blue);
+    }
+    .subj-chip.active {
+      background: var(--blue);
+      color: #fff;
+      border-color: var(--blue);
+      box-shadow: 0 6px 16px -6px rgba(37, 99, 235, 0.55);
+    }
+    .studio-form {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .studio-input {
+      flex: 1;
+      min-width: 240px;
+      padding: 12px 16px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--ink);
+      font-family: inherit;
+      font-size: 0.94rem;
+      outline: none;
+    }
+    .studio-input:focus {
+      border-color: var(--blue);
+      box-shadow: 0 0 0 3px var(--blue-soft);
+    }
+    .studio-controls {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px;
+      padding: 12px 24px;
+      border-top: 1px solid var(--border);
+      background: var(--surface-soft);
+    }
+    .step-nav {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .step-btn {
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--ink);
+      padding: 7px 14px;
+      border-radius: 10px;
+      font-size: 0.84rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .step-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+    .step-btn.primary { background: var(--blue); color: #fff; border-color: var(--blue); }
+    .quiz-card {
+      margin-top: 16px;
+      padding: 16px;
+      border-radius: 16px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+    }
+    .quiz-opts {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 10px;
+    }
+    .quiz-opt {
+      border: 1px solid var(--border);
+      background: var(--surface-soft);
+      color: var(--ink);
+      padding: 8px 14px;
+      border-radius: 10px;
+      font-size: 0.85rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .quiz-opt.correct { background: rgba(22, 163, 74, 0.15); border-color: var(--green); color: var(--green); }
+    .quiz-opt.wrong { background: rgba(220, 38, 38, 0.14); border-color: var(--red); color: var(--red); }
+    .security-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.76rem;
+      font-family: 'JetBrains Mono', monospace;
+      color: var(--green);
+      background: rgba(22, 163, 74, 0.1);
+      border: 1px solid rgba(22, 163, 74, 0.25);
+      padding: 4px 10px;
+      border-radius: 999px;
+    }
+
     @media (max-width: 960px) {
       .hero-grid, .cards-3, .compare-grid, .portals-grid, .tech-strip, .demo-layout {
         grid-template-columns: 1fr;
@@ -546,7 +674,7 @@
           <button class="lang-btn" onclick="setLang('en')">EN</button>
         </div>
         <button class="icon-btn" id="themeBtn" onclick="toggleTheme()" title="Theme">🌙</button>
-        <a class="btn btn-primary" href="http://127.0.0.1:5173/" target="_blank" data-i18n="nav_cta">Открыть урок</a>
+        <a class="btn btn-primary" href="#live-demo" data-i18n="nav_cta">Открыть урок</a>
       </div>
     </div>
   </header>
@@ -566,7 +694,7 @@
             MultiToneLangEdu (MTLE) превращает любую тему или фото задачи в интерактивный урок на бесконечной тетрадной доске — с живым голосом, точными 2D/3D чертежами и мгновенными ответами на вопросы.
           </p>
           <div class="hero-actions">
-            <a class="btn btn-primary" href="http://127.0.0.1:5173/" target="_blank" data-i18n="cta_start">Запустить урок (Ученик) →</a>
+            <a class="btn btn-primary" href="#live-demo" data-i18n="cta_start">Запустить урок (Ученик) →</a>
             <a class="btn btn-secondary" href="#portals" data-i18n="cta_b2b">Смотреть B2B-порталы</a>
           </div>
           <div class="hero-stats">
@@ -595,6 +723,52 @@
             <span style="font-family:'JetBrains Mono',monospace;font-size:0.75rem;color:var(--ink-muted)">#1 · Live SSE</span>
           </div>
           <div class="board-canvas" id="demoCanvas"></div>
+        </div>
+      </div>
+    </section>
+
+    <section id="live-demo" style="padding-top: 24px;">
+      <div class="container">
+        <div class="section-head" style="margin-bottom: 24px;">
+          <div class="eyebrow">Live AI Whiteboard · Все школьные предметы</div>
+          <h2>Попробуйте живой урок Toni Lang прямо сейчас</h2>
+          <p class="section-sub">
+            Выберите любой предмет или введите свою тему — Toni Lang в реальном времени сгенерирует пошаговый урок на доске с формулами, SVG-схемами, озвучкой и мини-квизом.
+          </p>
+        </div>
+
+        <div class="studio-wrap">
+          <div class="studio-head">
+            <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;">
+              <div style="font-weight:700;font-size:0.9rem;">Выберите предмет:</div>
+              <span class="security-pill">🔒 Cerebras AI · Server-Side Secret Proxy</span>
+            </div>
+            <div class="subject-chips" id="subjectChips"></div>
+            <form class="studio-form" onsubmit="startLiveDemo(event)">
+              <input
+                id="liveTopicInput"
+                class="studio-input"
+                type="text"
+                placeholder="Введите любую тему или задачу (RU / UZ / EN)..."
+                value="Почему производная (3x+1)² равна 6(3x+1)?"
+              />
+              <button type="submit" id="liveRunBtn" class="btn btn-primary">Запустить урок →</button>
+            </form>
+          </div>
+
+          <div class="board-canvas" id="liveStudioCanvas" style="min-height: 350px;"></div>
+
+          <div class="studio-controls">
+            <div class="step-nav">
+              <button type="button" class="step-btn" id="prevStepBtn" onclick="moveLiveStep(-1)" disabled>‹ Назад</button>
+              <span id="stepCounter" style="font-family:'JetBrains Mono',monospace;font-size:0.84rem;font-weight:700;min-width:86px;text-align:center;">Шаг 1 / 1</span>
+              <button type="button" class="step-btn primary" id="nextStepBtn" onclick="moveLiveStep(1)" disabled>Дальше ›</button>
+            </div>
+            <div class="step-nav">
+              <button type="button" class="step-btn" id="voiceToggleBtn" onclick="toggleLiveVoice()">🔊 Озвучка: Вкл</button>
+              <button type="button" class="step-btn" id="replayVoiceBtn" onclick="speakCurrentStep()">▶ Озвучить шаг</button>
+            </div>
+          </div>
         </div>
       </div>
     </section>
@@ -687,7 +861,7 @@
               <h3 style="margin:12px 0 8px" data-i18n="p1_t">Ученик</h3>
               <p style="font-size:0.88rem;color:var(--ink-muted)" data-i18n="p1_p">Интерактивная доска Toni Lang, загрузка фото задач, голос, микрофон, квизы и PDF-конспект.</p>
             </div>
-            <a class="btn btn-primary" href="http://127.0.0.1:5173/" target="_blank" data-i18n="open_portal">Открыть →</a>
+            <a class="btn btn-primary" href="#live-demo" data-i18n="open_portal">Открыть демо →</a>
           </div>
           <div class="portal-card">
             <div>
@@ -695,7 +869,7 @@
               <h3 style="margin:12px 0 8px" data-i18n="p2_t">Учитель</h3>
               <p style="font-size:0.88rem;color:var(--ink-muted)" data-i18n="p2_p">Управление классом, журналы, домашние задания и аналитика пробелов по темам.</p>
             </div>
-            <a class="btn btn-secondary" href="http://127.0.0.1:5174/" target="_blank" data-i18n="open_portal">Открыть →</a>
+            <a class="btn btn-secondary" href="#live-demo" onclick="selectSubjectDemo('Информатика')" data-i18n="open_portal">Смотреть в демо →</a>
           </div>
           <div class="portal-card">
             <div>
@@ -703,7 +877,7 @@
               <h3 style="margin:12px 0 8px" data-i18n="p3_t">Директор</h3>
               <p style="font-size:0.88rem;color:var(--ink-muted)" data-i18n="p3_p">Сводный KPI-дашборд школы, успеваемость параллелей, нагрузка и пилотные заявки.</p>
             </div>
-            <a class="btn btn-secondary" href="http://127.0.0.1:5175/" target="_blank" data-i18n="open_portal">Открыть →</a>
+            <a class="btn btn-secondary" href="#tech" data-i18n="open_portal">Архитектура B2B →</a>
           </div>
           <div class="portal-card">
             <div>
@@ -711,7 +885,7 @@
               <h3 style="margin:12px 0 8px" data-i18n="p4_t">Родитель</h3>
               <p style="font-size:0.88rem;color:var(--ink-muted)" data-i18n="p4_p">Прогресс ребёнка, пройденные уроки, оценки и рекомендации без лишнего шума.</p>
             </div>
-            <a class="btn btn-secondary" href="http://127.0.0.1:5176/" target="_blank" data-i18n="open_portal">Открыть →</a>
+            <a class="btn btn-secondary" href="#live-demo" onclick="selectSubjectDemo('Биология')" data-i18n="open_portal">Смотреть в демо →</a>
           </div>
         </div>
       </div>
@@ -1045,6 +1219,231 @@
     }
 
     showDemo('geo2d');
+
+    // === Live Multi-Subject AI Demo Studio (Server-Side Cerebras Secret Proxy via /api/demo-lesson) ===
+    const SUBJECT_PRESETS = [
+      { id: 'Математика', icon: '📐', label: { ru: 'Математика', uz: 'Matematika', en: 'Math' }, prompt: { ru: 'Почему производная (3x+1)² равна 6(3x+1)?', uz: 'Nega (3x+1)² ning hosilasi 6(3x+1) ga teng?', en: 'Why is the derivative of (3x+1)² equal to 6(3x+1)?' } },
+      { id: 'Геометрия', icon: '🔺', label: { ru: 'Геометрия 2D/3D', uz: 'Geometriya 2D/3D', en: 'Geometry 2D/3D' }, prompt: { ru: 'Чем высота треугольника отличается от биссектрисы и медианы?', uz: 'Uchburchakning balandligi, bissektrisasi va medianasi nimasi bilan farq qiladi?', en: 'How do altitude, angle bisector, and median differ in a triangle?' } },
+      { id: 'Физика', icon: '⚡', label: { ru: 'Физика', uz: 'Fizika', en: 'Physics' }, prompt: { ru: 'Почему тяжёлый самолёт держится в воздухе?', uz: 'Nega og‘ir samolyot havoda ucha oladi?', en: 'Why does a heavy airplane stay in the air?' } },
+      { id: 'Химия', icon: '🧪', label: { ru: 'Химия', uz: 'Kimyo', en: 'Chemistry' }, prompt: { ru: 'Как работает ковалентная связь на примере молекулы воды H₂O?', uz: 'H₂O suv molekulasi misolida kovalent bog‘ qanday ishlaydi?', en: 'How does covalent bonding work in a water (H₂O) molecule?' } },
+      { id: 'Биология', icon: '🧬', label: { ru: 'Биология', uz: 'Biologiya', en: 'Biology' }, prompt: { ru: 'Как митохондрия вырабатывает энергию АТФ для клетки?', uz: 'Mitoxondriya hujayra uchun ATF energiyasini qanday ishlab chiqaradi?', en: 'How do mitochondria generate ATP energy for a cell?' } },
+      { id: 'Информатика', icon: '💻', label: { ru: 'Информатика', uz: 'Informatika', en: 'CS & Algorithms' }, prompt: { ru: 'Как работает бинарный поиск за O(log n)?', uz: 'Ikkilik qidiruv (Binary Search) O(log n) da qanday ishlaydi?', en: 'How does Binary Search work in O(log n) time?' } },
+      { id: 'История', icon: '🏛️', label: { ru: 'История', uz: 'Tarix', en: 'History' }, prompt: { ru: 'Почему Великий шёлковый путь изменил мировую экономику и науку?', uz: 'Buyuk Ipak yo‘li jahon iqtisodiyoti va ilm-fanini qanday o‘zgartirdi?', en: 'How did the Silk Road reshape global trade and science?' } },
+      { id: 'English / SAT', icon: '🌍', label: { ru: 'English / SAT', uz: 'Ingliz tili / SAT', en: 'English / SAT' }, prompt: { ru: 'Как безошибочно отличать точку с запятой (;) от двоеточия (:) на Digital SAT?', uz: 'Digital SAT da nuqtali vergul (;) va ikki nuqta (:) farqi nimada?', en: 'How to distinguish semicolon (;) vs colon (:) on the Digital SAT?' } }
+    ];
+
+    let activeSubject = 'Математика';
+    let liveLesson = null;
+    let liveStepIdx = 0;
+    let liveVoiceOn = true;
+    let liveQuizAnswered = false;
+
+    function getCurrentLang() {
+      const l = (document.documentElement.lang || 'ru').toLowerCase();
+      return ['ru', 'uz', 'en'].includes(l) ? l : 'ru';
+    }
+
+    function escapeHtml(str) {
+      return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function renderSubjectChips() {
+      const lang = getCurrentLang();
+      const wrap = document.getElementById('subjectChips');
+      if (!wrap) return;
+      wrap.innerHTML = SUBJECT_PRESETS.map((s) => `
+        <button type="button" class="subj-chip ${s.id === activeSubject ? 'active' : ''}" onclick="selectSubjectDemo('${s.id}')">
+          ${s.icon} ${s.label[lang] || s.label.ru}
+        </button>
+      `).join('');
+    }
+
+    function selectSubjectDemo(subjId) {
+      activeSubject = subjId;
+      const lang = getCurrentLang();
+      const found = SUBJECT_PRESETS.find((s) => s.id === subjId);
+      if (found) {
+        const inp = document.getElementById('liveTopicInput');
+        if (inp) inp.value = found.prompt[lang] || found.prompt.ru;
+      }
+      renderSubjectChips();
+    }
+
+    function speakCurrentStep() {
+      if (!liveVoiceOn || !liveLesson || !liveLesson.steps || !liveLesson.steps[liveStepIdx]) return;
+      if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
+      try {
+        window.speechSynthesis.cancel();
+        const text = liveLesson.steps[liveStepIdx].speech || '';
+        if (!text) return;
+        const utter = new SpeechSynthesisUtterance(text);
+        const lang = getCurrentLang();
+        utter.lang = lang === 'en' ? 'en-US' : lang === 'uz' ? 'uz-UZ' : 'ru-RU';
+        utter.rate = 1.02;
+        window.speechSynthesis.speak(utter);
+      } catch {}
+    }
+
+    function toggleLiveVoice() {
+      liveVoiceOn = !liveVoiceOn;
+      const btn = document.getElementById('voiceToggleBtn');
+      if (btn) btn.textContent = liveVoiceOn ? '🔊 Озвучка: Вкл' : '🔇 Озвучка: Выкл';
+      if (!liveVoiceOn && 'speechSynthesis' in window) window.speechSynthesis.cancel();
+    }
+
+    function renderLiveStep() {
+      const canvas = document.getElementById('liveStudioCanvas');
+      const counter = document.getElementById('stepCounter');
+      const prevBtn = document.getElementById('prevStepBtn');
+      const nextBtn = document.getElementById('nextStepBtn');
+      if (!canvas) return;
+
+      if (!liveLesson || !Array.isArray(liveLesson.steps) || !liveLesson.steps.length) {
+        canvas.innerHTML = `
+          <div style="text-align:center;padding:56px 16px;color:var(--ink-muted);">
+            <div style="font-size:2rem;margin-bottom:10px;">✨</div>
+            <div style="font-weight:700;color:var(--ink);font-size:1.05rem;margin-bottom:6px;">Выберите любой предмет выше и нажмите «Запустить урок →»</div>
+            <div style="font-size:0.88rem;">Toni Lang мгновенно построит доску, чертежи и объяснение в стиле Марка Робера через защищённый серверный Cerebras-прокси.</div>
+          </div>
+        `;
+        if (counter) counter.textContent = 'Готов';
+        if (prevBtn) prevBtn.disabled = true;
+        if (nextBtn) nextBtn.disabled = true;
+        return;
+      }
+
+      const step = liveLesson.steps[liveStepIdx];
+      const total = liveLesson.steps.length;
+      if (counter) counter.textContent = `Шаг ${liveStepIdx + 1} / ${total}`;
+      if (prevBtn) prevBtn.disabled = liveStepIdx <= 0;
+      if (nextBtn) nextBtn.disabled = liveStepIdx >= total - 1;
+
+      const isLast = liveStepIdx === total - 1;
+      const quizHtml = isLast && liveLesson.quiz && Array.isArray(liveLesson.quiz.options) ? `
+        <div class="quiz-card">
+          <div style="font-weight:700;font-size:0.9rem;margin-bottom:4px;">🧠 Проверка понимания: ${escapeHtml(liveLesson.quiz.question)}</div>
+          <div class="quiz-opts" id="liveQuizOpts">
+            ${liveLesson.quiz.options.map((opt, idx) => `
+              <button type="button" class="quiz-opt" onclick="answerLiveQuiz(${idx}, this)">${escapeHtml(opt)}</button>
+            `).join('')}
+          </div>
+          <div id="liveQuizFeedback" style="margin-top:8px;font-size:0.84rem;color:var(--ink-muted);"></div>
+        </div>
+      ` : '';
+
+      canvas.innerHTML = `
+        <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:14px;">
+          <div style="font-weight:800;font-size:1.02rem;color:var(--ink);">${escapeHtml(liveLesson.title)} — <span style="color:var(--blue);">${escapeHtml(step.stage)}</span></div>
+          <span style="font-family:'JetBrains Mono',monospace;font-size:0.75rem;color:var(--ink-muted);">${escapeHtml(liveLesson.subject || activeSubject)} · ${escapeHtml(liveLesson.provider || 'cerebras')}</span>
+        </div>
+        <div class="demo-layout">
+          <div>
+            <div class="formula-pill">${escapeHtml(step.formula)}</div>
+            <div class="demo-notes">
+              ${(step.notes || []).map((n) => `<div>• ${escapeHtml(n)}</div>`).join('')}
+            </div>
+          </div>
+          <div style="min-height:190px;display:flex;align-items:center;justify-content:center;">
+            ${step.svg || ''}
+          </div>
+        </div>
+        <div class="toni-caption">
+          <div class="toni-avatar">TL</div>
+          <div><strong>Toni Lang:</strong> «${escapeHtml(step.speech)}»</div>
+        </div>
+        ${quizHtml}
+      `;
+    }
+
+    function answerLiveQuiz(idx, btn) {
+      if (!liveLesson || !liveLesson.quiz) return;
+      const correct = Number(liveLesson.quiz.correctIndex || 0);
+      const allBtns = document.querySelectorAll('#liveQuizOpts .quiz-opt');
+      allBtns.forEach((b, i) => {
+        b.classList.remove('correct', 'wrong');
+        if (i === correct) b.classList.add('correct');
+        else if (i === idx && idx !== correct) b.classList.add('wrong');
+      });
+      const fb = document.getElementById('liveQuizFeedback');
+      if (fb) {
+        fb.textContent = (idx === correct ? '✅ Верно! ' : '💡 Почти! ') + (liveLesson.quiz.explanation || '');
+      }
+    }
+
+    function moveLiveStep(delta) {
+      if (!liveLesson || !liveLesson.steps) return;
+      const next = Math.max(0, Math.min(liveLesson.steps.length - 1, liveStepIdx + delta));
+      if (next !== liveStepIdx) {
+        liveStepIdx = next;
+        renderLiveStep();
+        speakCurrentStep();
+      }
+    }
+
+    async function startLiveDemo(e) {
+      if (e) e.preventDefault();
+      const inp = document.getElementById('liveTopicInput');
+      const runBtn = document.getElementById('liveRunBtn');
+      const canvas = document.getElementById('liveStudioCanvas');
+      const topic = (inp ? inp.value : '').trim();
+      if (topic.length < 2) return;
+
+      if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+      if (runBtn) {
+        runBtn.disabled = true;
+        runBtn.textContent = 'Toni Lang готовит доску...';
+      }
+      if (canvas) {
+        canvas.innerHTML = `
+          <div style="text-align:center;padding:64px 16px;color:var(--ink-muted);">
+            <div style="font-size:1.8rem;margin-bottom:10px;">⚡</div>
+            <div style="font-weight:700;color:var(--ink);margin-bottom:6px;">Генерируем урок по теме «${escapeHtml(topic)}»...</div>
+            <div style="font-size:0.86rem;">Запрос идёт через защищённый Cloudflare Edge Proxy → Cerebras AI</div>
+          </div>
+        `;
+      }
+
+      try {
+        const res = await fetch('/api/demo-lesson', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ topic, subject: activeSubject, lang: getCurrentLang() })
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || ('HTTP ' + res.status));
+        liveLesson = data;
+        liveStepIdx = 0;
+        renderLiveStep();
+        speakCurrentStep();
+      } catch (err) {
+        if (canvas) {
+          canvas.innerHTML = `
+            <div style="text-align:center;padding:48px 16px;color:var(--red);">
+              <div style="font-weight:700;margin-bottom:6px;">Не удалось загрузить демо-урок</div>
+              <div style="font-size:0.86rem;color:var(--ink-muted);">${escapeHtml(err && err.message ? err.message : 'Проверьте соединение и повторите попытку.')}</div>
+            </div>
+          `;
+        }
+      } finally {
+        if (runBtn) {
+          runBtn.disabled = false;
+          runBtn.textContent = 'Запустить урок →';
+        }
+      }
+    }
+
+    const _origSetLang = setLang;
+    setLang = function(lang) {
+      _origSetLang(lang);
+      renderSubjectChips();
+    };
+
+    renderSubjectChips();
+    renderLiveStep();
   </script>
 </body>
 </html>
