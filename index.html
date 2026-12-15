@@ -174,14 +174,201 @@
       border-color: var(--border);
     }
 
-    /* Hero */
+    /* Top Scroll Progress Hairline */
+    #scrollProgress {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 2.5px;
+      background: linear-gradient(90deg, #2563eb, #0ea5e9 55%, #ea580c);
+      transform-origin: left center;
+      transform: scaleX(0);
+      z-index: 120;
+      pointer-events: none;
+    }
+
+    /* Hero — Seamless masked graph-paper fade (no hard seam) */
     .hero {
-      padding: 64px 0 72px;
+      position: relative;
+      isolation: isolate;
+      padding: 64px 0 88px;
+      background: var(--bg);
+      border-bottom: 0;
+      overflow-x: clip;
+    }
+    .hero::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      z-index: -1;
+      pointer-events: none;
       background-image:
         linear-gradient(to right, var(--grid-line) 1px, transparent 1px),
         linear-gradient(to bottom, var(--grid-line) 1px, transparent 1px);
       background-size: 32px 32px;
-      border-bottom: 1px solid var(--border);
+      --hero-fade: linear-gradient(to bottom, #000 0% 56%, rgba(0, 0, 0, 0.55) 76%, transparent 98%);
+      -webkit-mask-image: var(--hero-fade);
+      mask-image: var(--hero-fade);
+    }
+    .parallax-glyph {
+      position: absolute;
+      font-family: 'JetBrains Mono', monospace;
+      font-weight: 700;
+      color: var(--blue);
+      opacity: 0.09;
+      pointer-events: none;
+      user-select: none;
+      z-index: -1;
+      will-change: transform;
+    }
+
+    /* Sticky Scroll-Scrubbed Canvas Sequence (Apple / Lusion / SBS The Boat style) */
+    .story {
+      position: relative;
+      height: 360svh;
+      padding: 0;
+      background: var(--bg);
+    }
+    .stage {
+      position: sticky;
+      top: 0;
+      height: 100svh;
+      overflow: clip;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: radial-gradient(circle at 50% 45%, var(--blue-soft), transparent 62%), var(--bg);
+    }
+    #storyCanvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+    .story-overlay {
+      position: relative;
+      z-index: 5;
+      width: 100%;
+      max-width: 1180px;
+      height: 100%;
+      padding: 88px 24px 36px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      pointer-events: none;
+    }
+    .story-callouts {
+      position: relative;
+      min-height: 140px;
+      max-width: 440px;
+    }
+    .story-callout {
+      position: absolute;
+      inset: 0;
+      opacity: 0;
+      transform: translate3d(0, 24px, 0);
+      transition: opacity 0.25s ease, transform 0.35s cubic-bezier(0.16, 1, 0.3, 1);
+      background: color-mix(in srgb, var(--surface) 84%, transparent);
+      backdrop-filter: blur(14px);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 20px 22px;
+      box-shadow: var(--shadow-md);
+    }
+    .story-callout.active {
+      opacity: 1;
+      transform: translate3d(0, 0, 0);
+    }
+    .story-step-tag {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.74rem;
+      font-weight: 700;
+      color: var(--blue);
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      margin-bottom: 6px;
+    }
+    .story-callout h3 {
+      font-size: clamp(1.25rem, 2.2vw, 1.65rem);
+      font-weight: 800;
+      letter-spacing: -0.025em;
+      margin-bottom: 6px;
+      color: var(--ink);
+    }
+    .story-callout p {
+      font-size: 0.9rem;
+      color: var(--ink-muted);
+      line-height: 1.48;
+    }
+    .story-hud {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+    .story-dots {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      background: color-mix(in srgb, var(--surface) 82%, transparent);
+      backdrop-filter: blur(12px);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 8px 14px;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.74rem;
+      color: var(--ink-muted);
+    }
+    .story-bar-track {
+      width: 140px;
+      height: 4px;
+      border-radius: 999px;
+      background: var(--border);
+      overflow: hidden;
+    }
+    .story-bar-fill {
+      height: 100%;
+      width: 100%;
+      background: linear-gradient(90deg, #2563eb, #0ea5e9, #ea580c);
+      transform-origin: left center;
+      transform: scaleX(0);
+    }
+
+    /* Editorial Scroll Reveals & Magnetic 3D Cards */
+    .reveal {
+      opacity: 0;
+      transform: translate3d(0, 32px, 0);
+      transition: opacity 0.8s cubic-bezier(0.16, 1, 0.3, 1), transform 0.8s cubic-bezier(0.16, 1, 0.3, 1);
+      transition-delay: var(--stagger, 0ms);
+    }
+    .reveal.in-view {
+      opacity: 1;
+      transform: translate3d(0, 0, 0);
+    }
+    .card, .portal-card {
+      position: relative;
+      overflow: hidden;
+      will-change: transform;
+    }
+    .card::after, .portal-card::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.25s ease;
+      background: radial-gradient(320px circle at var(--mx, 50%) var(--my, 50%), rgba(37, 99, 235, 0.09), transparent 60%);
+    }
+    .card:hover::after, .portal-card:hover::after { opacity: 1; }
+
+    @media (prefers-reduced-motion: reduce) {
+      .story { height: auto; padding: 56px 0; }
+      .stage { position: static; height: 480px; }
+      .reveal { opacity: 1; transform: none; transition: none; }
+      #scrollProgress { display: none; }
     }
     .hero-grid {
       display: grid;
@@ -655,6 +842,7 @@
   </style>
 </head>
 <body>
+  <div id="scrollProgress" aria-hidden="true"></div>
   <header>
     <div class="container nav">
       <a class="brand" href="#">
@@ -681,6 +869,9 @@
 
   <main>
     <section class="hero">
+      <span class="parallax-glyph" data-speed="0.04" style="top:14%;left:4%;font-size:2.4rem;">∫ f(x)dx</span>
+      <span class="parallax-glyph" data-speed="0.08" style="top:72%;left:46%;font-size:1.9rem;">AD ⊥ BC</span>
+      <span class="parallax-glyph" data-speed="0.05" style="top:16%;right:5%;font-size:2.1rem;">d = √(a²+b²+c²)</span>
       <div class="container hero-grid">
         <div>
           <div class="pill">
@@ -727,7 +918,47 @@
       </div>
     </section>
 
-    <section id="live-demo" style="padding-top: 24px;">
+    <!-- Apple / Lusion / SBS The Boat Sticky Scroll-Scrubbed Canvas Sequence -->
+    <section class="story" id="story" aria-label="Interactive scroll story">
+      <div class="stage" id="storyStage">
+        <canvas id="storyCanvas"></canvas>
+        <div class="story-overlay">
+          <div class="story-callouts">
+            <div class="story-callout active" data-chapter="0">
+              <div class="story-step-tag">01 / 04 · VISION OCR</div>
+              <h3>Сфотографируй любую задачу</h3>
+              <p>Световой сканер мгновенно считывает формулу или чертёж с тетради и фиксирует ключевые вершины.</p>
+            </div>
+            <div class="story-callout" data-chapter="1">
+              <div class="story-step-tag">02 / 04 · 2D EUCLIDEAN ENGINE</div>
+              <h3>Увидь живую логику на доске</h3>
+              <p>Высота (90°), биссектриса и медиана прорисовываются линия за линией синхронно с объяснением.</p>
+            </div>
+            <div class="story-callout" data-chapter="2">
+              <div class="story-step-tag">03 / 04 · 3D STEREOMETRY</div>
+              <h3>Исследуй объём в 3D</h3>
+              <p>Плоский чертёж плавно вытягивается в 3D-призму с полупрозрачными гранями и пунктиром скрытых рёбер.</p>
+            </div>
+            <div class="story-callout" data-chapter="3">
+              <div class="story-step-tag">04 / 04 · TONI LANG NEURAL VOICE</div>
+              <h3>Услышь объяснение Марка Робера</h3>
+              <p>Живой мужской голос Toni Lang синхронизирован с каждым штрихом на доске — на RU, UZ и EN.</p>
+            </div>
+          </div>
+
+          <div class="story-hud">
+            <div class="story-dots">
+              <span id="storyChapterLabel">01 · VISION SCAN</span>
+              <div class="story-bar-track"><div class="story-bar-fill" id="storyBarFill"></div></div>
+              <span id="storyPct">0%</span>
+            </div>
+            <div class="story-dots" style="opacity:0.85;">↕ Прокручивайте страницу</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="live-demo" style="padding-top: 48px;">
       <div class="container">
         <div class="section-head" style="margin-bottom: 24px;">
           <div class="eyebrow">Live AI Whiteboard · Все школьные предметы</div>
@@ -1444,6 +1675,397 @@
 
     renderSubjectChips();
     renderLiveStep();
+
+    // === Cinematic Scroll Choreography (Astra 6.3 Blueprint: Apple / Lusion / SBS The Boat) ===
+    (function initCinematicMotion() {
+      const reducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      const coarsePointer = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
+
+      // 1. Top Scroll Progress Hairline + Hero Parallax Glyphs
+      const progressBar = document.getElementById('scrollProgress');
+      const glyphs = Array.from(document.querySelectorAll('.parallax-glyph'));
+
+      // 2. Editorial Scroll Reveals (IntersectionObserver, 70ms stagger)
+      const revealEls = Array.from(document.querySelectorAll('.section-head, .card, .compare-box, .portal-card, .tech-item, .studio-wrap'));
+      revealEls.forEach((el, idx) => {
+        el.classList.add('reveal');
+        el.style.setProperty('--stagger', ((idx % 4) * 70) + 'ms');
+      });
+      if (!reducedMotion && 'IntersectionObserver' in window) {
+        const revObs = new IntersectionObserver((entries) => {
+          entries.forEach((entry) => {
+            if (entry.isIntersecting) {
+              entry.target.classList.add('in-view');
+              revObs.unobserve(entry.target);
+            }
+          });
+        }, { threshold: 0.12, rootMargin: '0px 0px -40px 0px' });
+        revealEls.forEach((el) => revObs.observe(el));
+      } else {
+        revealEls.forEach((el) => el.classList.add('in-view'));
+      }
+
+      // 3. Magnetic 3D Tilt + Cursor Spotlight (Lusion style, desktop only)
+      if (!reducedMotion && !coarsePointer) {
+        document.querySelectorAll('.card, .portal-card').forEach((card) => {
+          card.addEventListener('pointermove', (ev) => {
+            const rect = card.getBoundingClientRect();
+            const px = (ev.clientX - rect.left) / rect.width;
+            const py = (ev.clientY - rect.top) / rect.height;
+            const rx = (0.5 - py) * 7;
+            const ry = (px - 0.5) * 7;
+            card.style.setProperty('--mx', (px * 100).toFixed(1) + '%');
+            card.style.setProperty('--my', (py * 100).toFixed(1) + '%');
+            card.style.transform = `perspective(900px) rotateX(${rx.toFixed(2)}deg) rotateY(${ry.toFixed(2)}deg) translateY(-3px)`;
+          });
+          card.addEventListener('pointerleave', () => {
+            card.style.transform = '';
+          });
+        });
+      }
+
+      // 4. Sticky Scroll-Scrubbed Canvas Sequence (60fps LERP damped)
+      const story = document.getElementById('story');
+      const stage = document.getElementById('storyStage');
+      const canvas = document.getElementById('storyCanvas');
+      const callouts = Array.from(document.querySelectorAll('.story-callout'));
+      const barFill = document.getElementById('storyBarFill');
+      const pctEl = document.getElementById('storyPct');
+      const labelEl = document.getElementById('storyChapterLabel');
+      if (!story || !stage || !canvas) return;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) return;
+
+      let width = 0, height = 0, dpr = 1;
+      let target = reducedMotion ? 0.55 : 0;
+      let current = reducedMotion ? 0.55 : 0;
+      let rafId = 0;
+      let stageVisible = true;
+      let palette = {};
+
+      function readPalette() {
+        const cs = getComputedStyle(document.documentElement);
+        const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
+        palette = {
+          isDark,
+          blue: cs.getPropertyValue('--blue').trim() || '#2563eb',
+          orange: cs.getPropertyValue('--orange').trim() || '#ea580c',
+          green: cs.getPropertyValue('--green').trim() || '#16a34a',
+          red: cs.getPropertyValue('--red').trim() || '#dc2626',
+          ink: cs.getPropertyValue('--ink').trim() || '#0f172a',
+          muted: cs.getPropertyValue('--ink-muted').trim() || '#475569',
+          grid: isDark ? 'rgba(148,163,184,0.09)' : 'rgba(148,163,184,0.16)',
+          cardBg: isDark ? 'rgba(15,23,42,0.88)' : 'rgba(255,255,255,0.92)'
+        };
+      }
+
+      function resizeCanvas() {
+        dpr = Math.min(window.devicePixelRatio || 1, window.innerWidth < 768 ? 1.5 : 2);
+        width = stage.clientWidth;
+        height = stage.clientHeight;
+        canvas.width = Math.max(1, Math.floor(width * dpr));
+        canvas.height = Math.max(1, Math.floor(height * dpr));
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        drawFrame(current);
+      }
+
+      const clamp01 = (v) => Math.max(0, Math.min(1, v));
+      const smooth = (t) => t * t * (3 - 2 * t);
+
+      function drawPartialLine(x1, y1, x2, y2, prog, color, lw, dashed) {
+        const p = clamp01(prog);
+        if (p <= 0.001) return null;
+        const ex = x1 + (x2 - x1) * p;
+        const ey = y1 + (y2 - y1) * p;
+        ctx.save();
+        ctx.strokeStyle = color;
+        ctx.lineWidth = lw;
+        ctx.lineCap = 'round';
+        if (dashed) ctx.setLineDash([6, 5]);
+        ctx.beginPath();
+        ctx.moveTo(x1, y1);
+        ctx.lineTo(ex, ey);
+        ctx.stroke();
+        ctx.restore();
+        return { x: ex, y: ey };
+      }
+
+      function drawFrame(t) {
+        ctx.clearRect(0, 0, width, height);
+        const cx = width * (width > 900 ? 0.62 : 0.5);
+        const cy = height * (width > 900 ? 0.52 : 0.6);
+        const scale = Math.min(width, height) * (width > 900 ? 0.34 : 0.32);
+
+        // Subtle notebook grid centered behind stage
+        ctx.save();
+        ctx.strokeStyle = palette.grid;
+        ctx.lineWidth = 1;
+        const step = 36;
+        const ox = (t * 48) % step;
+        for (let x = -step; x < width + step; x += step) {
+          ctx.beginPath(); ctx.moveTo(x - ox, 0); ctx.lineTo(x - ox, height); ctx.stroke();
+        }
+        for (let y = 0; y < height; y += step) {
+          ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(width, y); ctx.stroke();
+        }
+        ctx.restore();
+
+        // Phase weights
+        const p1 = clamp01(t / 0.28);
+        const p2 = clamp01((t - 0.28) / 0.32);
+        const p3 = clamp01((t - 0.60) / 0.28);
+        const p4 = clamp01((t - 0.88) / 0.12);
+
+        // Chapter 1: Photo Sheet + Vision OCR Laser Sweep (0% - 34%)
+        const sheetAlpha = clamp01(1 - (t - 0.24) / 0.14);
+        if (sheetAlpha > 0.01) {
+          const sw = scale * 1.55;
+          const sh = scale * 1.15;
+          const tiltY = (1 - smooth(p1)) * 28;
+          ctx.save();
+          ctx.globalAlpha = sheetAlpha;
+          ctx.translate(cx, cy + tiltY);
+          ctx.fillStyle = palette.cardBg;
+          ctx.strokeStyle = palette.blue;
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.roundRect(-sw / 2, -sh / 2, sw, sh, 18);
+          ctx.fill();
+          ctx.stroke();
+
+          // Handwritten formula preview inside photo card
+          ctx.fillStyle = palette.ink;
+          ctx.font = `700 ${Math.round(scale * 0.14)}px "JetBrains Mono", monospace`;
+          ctx.textAlign = 'center';
+          ctx.fillText('△ABC · AD ⊥ BC', 0, -sh * 0.18);
+          ctx.fillStyle = palette.muted;
+          ctx.font = `500 ${Math.round(scale * 0.09)}px Inter, sans-serif`;
+          ctx.fillText('Vision OCR · 99.4% confidence', 0, sh * 0.34);
+
+          // Glowing scan line sweeping down
+          const scanY = -sh / 2 + smooth(p1) * sh;
+          const grad = ctx.createLinearGradient(0, scanY - 32, 0, scanY + 6);
+          grad.addColorStop(0, 'rgba(37, 99, 235, 0)');
+          grad.addColorStop(1, 'rgba(14, 165, 233, 0.42)');
+          ctx.fillStyle = grad;
+          ctx.fillRect(-sw / 2 + 2, Math.max(-sh / 2 + 2, scanY - 32), sw - 4, 34);
+          ctx.strokeStyle = '#0ea5e9';
+          ctx.lineWidth = 2.5;
+          ctx.beginPath();
+          ctx.moveTo(-sw / 2 + 4, scanY);
+          ctx.lineTo(sw / 2 - 4, scanY);
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        // Shared triangle vertices (in local units)
+        const baseVerts = [
+          { x: -0.25, y: -0.82, z: 0, label: 'A' },
+          { x: -0.95, y: 0.65, z: 0, label: 'B' },
+          { x: 0.98, y: 0.65, z: 0, label: 'C' }
+        ];
+
+        // Chapter 2: 2D Euclidean Construction (24% - 66%)
+        const geo2dAlpha = clamp01((t - 0.22) / 0.08) * clamp01(1 - (t - 0.60) / 0.08);
+        if (geo2dAlpha > 0.01) {
+          ctx.save();
+          ctx.globalAlpha = geo2dAlpha;
+          const A = { x: cx + baseVerts[0].x * scale, y: cy + baseVerts[0].y * scale };
+          const B = { x: cx + baseVerts[1].x * scale, y: cy + baseVerts[1].y * scale };
+          const C = { x: cx + baseVerts[2].x * scale, y: cy + baseVerts[2].y * scale };
+          const D = { x: A.x, y: B.y };
+          const F = { x: (B.x + C.x) / 2, y: B.y };
+          const E = { x: A.x + (F.x - A.x) * 0.56, y: B.y };
+
+          // Soft fill
+          ctx.fillStyle = 'rgba(37, 99, 235, 0.08)';
+          ctx.beginPath();
+          ctx.moveTo(A.x, A.y); ctx.lineTo(B.x, B.y); ctx.lineTo(C.x, C.y); ctx.closePath();
+          ctx.fill();
+
+          let tip = null;
+          tip = drawPartialLine(A.x, A.y, B.x, B.y, p2 * 3.2, palette.blue, 3, false) || tip;
+          tip = drawPartialLine(B.x, B.y, C.x, C.y, p2 * 3.2 - 0.4, palette.blue, 3, false) || tip;
+          tip = drawPartialLine(C.x, C.y, A.x, A.y, p2 * 3.2 - 0.8, palette.blue, 3, false) || tip;
+
+          // Altitude AD (red) + 90 deg square
+          const altP = clamp01((p2 - 0.35) / 0.25);
+          tip = drawPartialLine(A.x, A.y, D.x, D.y, altP, palette.red, 2.8, false) || tip;
+          if (altP > 0.9) {
+            ctx.strokeStyle = palette.red;
+            ctx.lineWidth = 2;
+            ctx.strokeRect(D.x, D.y - 14, 14, 14);
+          }
+
+          // Bisector AE (blue) & Median AF (green)
+          tip = drawPartialLine(A.x, A.y, E.x, E.y, (p2 - 0.58) / 0.2, palette.orange, 2.5, false) || tip;
+          tip = drawPartialLine(A.x, A.y, F.x, F.y, (p2 - 0.76) / 0.22, palette.green, 2.8, false) || tip;
+
+          // Glowing ink tip
+          if (tip && p2 > 0.02 && p2 < 0.99) {
+            ctx.fillStyle = palette.orange;
+            ctx.beginPath(); ctx.arc(tip.x, tip.y, 5.5, 0, Math.PI * 2); ctx.fill();
+            ctx.strokeStyle = 'rgba(234,88,12,0.35)';
+            ctx.lineWidth = 6;
+            ctx.beginPath(); ctx.arc(tip.x, tip.y, 10, 0, Math.PI * 2); ctx.stroke();
+          }
+
+          // Vertex dots & labels
+          ctx.font = '700 14px "JetBrains Mono", monospace';
+          ctx.textAlign = 'center';
+          [
+            { p: A, l: 'A', dx: 0, dy: -14, c: palette.ink },
+            { p: B, l: 'B', dx: -14, dy: 18, c: palette.ink },
+            { p: C, l: 'C', dx: 14, dy: 18, c: palette.ink },
+            { p: D, l: 'D (90°)', dx: -8, dy: 22, c: palette.red },
+            { p: F, l: 'F (mid)', dx: 24, dy: 22, c: palette.green }
+          ].forEach((pt) => {
+            ctx.fillStyle = pt.c;
+            ctx.beginPath(); ctx.arc(pt.p.x, pt.p.y, 4, 0, Math.PI * 2); ctx.fill();
+            ctx.fillText(pt.l, pt.p.x + pt.dx, pt.p.y + pt.dy);
+          });
+          ctx.restore();
+        }
+
+        // Chapter 3 & 4: 3D Extruded Triangular Prism Rotation (58% - 100%)
+        const geo3dAlpha = clamp01((t - 0.56) / 0.08);
+        if (geo3dAlpha > 0.01) {
+          ctx.save();
+          ctx.globalAlpha = geo3dAlpha * (1 - p4 * 0.35);
+          const extrude = smooth(clamp01(p3 * 1.4)) * 0.72;
+          const angleY = smooth(p3) * (Math.PI * 0.75) + p4 * 0.25;
+          const angleX = 0.26;
+          const cosY = Math.cos(angleY), sinY = Math.sin(angleY);
+          const cosX = Math.cos(angleX), sinX = Math.sin(angleX);
+
+          const project = (v) => {
+            const x1 = v.x * cosY + v.z * sinY;
+            const z1 = -v.x * sinY + v.z * cosY;
+            const y2 = v.y * cosX - z1 * sinX;
+            const z2 = v.y * sinX + z1 * cosX;
+            const persp = 3.2 / (3.2 + z2);
+            return { x: cx + x1 * scale * persp, y: cy + y2 * scale * persp - p4 * 34, z: z2 };
+          };
+
+          const front = baseVerts.map((v) => project({ x: v.x, y: v.y, z: -extrude }));
+          const back = baseVerts.map((v) => project({ x: v.x, y: v.y, z: extrude }));
+
+          // Shaded translucent faces
+          const drawFace = (pts, fill) => {
+            ctx.fillStyle = fill;
+            ctx.beginPath();
+            ctx.moveTo(pts[0].x, pts[0].y);
+            for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i].x, pts[i].y);
+            ctx.closePath();
+            ctx.fill();
+          };
+          drawFace([front[0], front[1], back[1], back[0]], 'rgba(37, 99, 235, 0.12)');
+          drawFace([front[0], front[2], back[2], back[0]], 'rgba(14, 165, 233, 0.14)');
+          drawFace(front, 'rgba(37, 99, 235, 0.09)');
+
+          // Back edges (dashed)
+          for (let i = 0; i < 3; i++) {
+            const a = back[i], b = back[(i + 1) % 3];
+            drawPartialLine(a.x, a.y, b.x, b.y, 1, palette.blue, 1.8, true);
+          }
+          // Extrusion pillars
+          for (let i = 0; i < 3; i++) {
+            drawPartialLine(front[i].x, front[i].y, back[i].x, back[i].y, 1, palette.blue, 2.2, false);
+          }
+          // Front edges (solid)
+          for (let i = 0; i < 3; i++) {
+            const a = front[i], b = front[(i + 1) % 3];
+            drawPartialLine(a.x, a.y, b.x, b.y, 1, palette.blue, 2.8, false);
+          }
+          // Highlighted 3D space diagonal (orange/red)
+          drawPartialLine(front[1].x, front[1].y, back[0].x, back[0].y, smooth(clamp01((p3 - 0.35) / 0.5)), palette.orange, 2.8, true);
+          ctx.restore();
+        }
+
+        // Chapter 4: Synchronized Neural Voice Waveform Bloom (84% - 100%)
+        if (p4 > 0.01) {
+          const wp = smooth(p4);
+          ctx.save();
+          ctx.globalAlpha = wp;
+          const barCount = 34;
+          const totalW = Math.min(width * 0.72, 460);
+          const startX = cx - totalW / 2;
+          const baseY = cy + scale * 0.72;
+          for (let i = 0; i < barCount; i++) {
+            const u = i / (barCount - 1);
+            const env = Math.sin(u * Math.PI);
+            const h = (12 + Math.abs(Math.sin(u * 14 + t * 24)) * 46) * env * wp;
+            const bx = startX + u * totalW;
+            ctx.fillStyle = i % 3 === 0 ? palette.orange : palette.blue;
+            ctx.beginPath();
+            ctx.roundRect(bx - 3, baseY - h / 2, 6, h, 3);
+            ctx.fill();
+          }
+          ctx.restore();
+        }
+      }
+
+      const CHAPTER_LABELS = ['01 · VISION SCAN', '02 · 2D EUCLIDEAN', '03 · 3D STEREOMETRY', '04 · NEURAL VOICE'];
+      function updateChapters(t) {
+        const idx = t < 0.28 ? 0 : t < 0.60 ? 1 : t < 0.88 ? 2 : 3;
+        callouts.forEach((c, i) => c.classList.toggle('active', i === idx));
+        if (barFill) barFill.style.transform = `scaleX(${t.toFixed(4)})`;
+        if (pctEl) pctEl.textContent = Math.round(t * 100) + '%';
+        if (labelEl) labelEl.textContent = CHAPTER_LABELS[idx];
+      }
+
+      function tick() {
+        current += (target - current) * 0.1;
+        const done = Math.abs(target - current) < 0.0005;
+        if (done) current = target;
+        if (stageVisible) {
+          drawFrame(current);
+          updateChapters(current);
+        }
+        rafId = done ? 0 : requestAnimationFrame(tick);
+      }
+
+      function onScroll() {
+        const docH = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
+        const pageProg = clamp01(window.scrollY / docH);
+        if (progressBar) progressBar.style.transform = `scaleX(${pageProg.toFixed(4)})`;
+
+        if (!reducedMotion && window.scrollY < window.innerHeight * 1.4) {
+          glyphs.forEach((g) => {
+            const sp = Number(g.getAttribute('data-speed') || 0.05);
+            g.style.transform = `translate3d(0, ${(window.scrollY * sp).toFixed(1)}px, 0)`;
+          });
+        }
+
+        if (!reducedMotion) {
+          const r = story.getBoundingClientRect();
+          const denom = Math.max(1, r.height - stage.clientHeight);
+          target = clamp01(-r.top / denom);
+          if (!rafId && stageVisible) rafId = requestAnimationFrame(tick);
+        }
+      }
+
+      if ('IntersectionObserver' in window) {
+        new IntersectionObserver((entries) => {
+          stageVisible = entries[0]?.isIntersecting ?? true;
+          if (stageVisible && !rafId) rafId = requestAnimationFrame(tick);
+        }, { rootMargin: '120px 0px' }).observe(story);
+      }
+
+      const origToggleTheme = toggleTheme;
+      toggleTheme = function() {
+        origToggleTheme();
+        readPalette();
+        drawFrame(current);
+      };
+
+      readPalette();
+      resizeCanvas();
+      updateChapters(current);
+      window.addEventListener('scroll', onScroll, { passive: true });
+      window.addEventListener('resize', () => { resizeCanvas(); onScroll(); });
+      onScroll();
+    })();
   </script>
 </body>
 </html>
