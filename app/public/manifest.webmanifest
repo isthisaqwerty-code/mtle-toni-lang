@@ -1,0 +1,11 @@
+{
+  "name": "MTLI: репетитор Тони",
+  "short_name": "MTLI",
+  "description": "ИИ-репетитор для школьников: объясняет на доске, по шагам, на русском, узбекском и английском.",
+  "start_url": "./#/home",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#12305e",
+  "theme_color": "#12305e",
+  "icons": [{ "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }]
+}
