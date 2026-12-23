@@ -26,8 +26,8 @@ w.Element.prototype.scrollIntoView = () => {};
 w.scrollTo = () => {};
 w.addEventListener("unhandledrejection", (e) => console.error("unhandled:", e.reason));
 w.addEventListener("error", (e) => console.error("error:", e.message));
-w.eval(read("i18n.js"));
-w.eval(read("board.js"));
+// Every file the app can load lazily is put in up front, so need() finds it already there.
+for (const f of ["i18n.js", "lang/ru.js", "lang/uz.js", "lang/en.js", "board.js", "mascot.js", "call.js", "demo.js"]) w.eval(read(f));
 w.MTLI_BOARD.setSpeed(0.01);
 w.eval(read("app.js"));
 
@@ -53,7 +53,7 @@ wf.elements.sname.value = "Азиз";
 wf.querySelector('[data-int="football"]').click();
 wf.querySelector('[data-int="video games"]').click();
 submit(wf);
-await until(() => text().includes("Привет, Азиз!"));
+await until(() => /(Привет|Доброе утро|Добрый вечер), Азиз!/.test(text()));
 assert.equal(JSON.stringify(state().profile.interests), JSON.stringify(["football", "video games"]));
 assert.ok(!$("#hud").classList.contains("hidden"));
 console.log("✓ welcome: name, grade, interests");
@@ -211,10 +211,93 @@ assert.equal(state().stats.streak, 1);
 assert.ok(state().stats.xp >= 30);
 assert.ok($("#hud").textContent.includes("1"));
 $('.lang-switch [data-lang="uz"]').click();
-await until(() => text().includes("Salom, Азиз!"));
+await until(() => /(Salom|Xayrli tong|Xayrli kech), Азиз!/.test(text()));
 $('.lang-switch [data-lang="en"]').click();
-await until(() => text().includes("Hi, Азиз!"));
+await until(() => /(Hi|Good morning|Good evening), Азиз!/.test(text()));
 console.log("✓ streak, daily goal and RU → UZ → EN");
+
+// ---------- motivation: Toni, riddle, challenge, class goal, topic map, streak shield ----------
+$('.lang-switch [data-lang="ru"]').click();
+w.location.hash = "#/home";
+await until(() => $("#riddle") && $("#hm .mascot"));
+await until(() => $("#team .team"));
+assert.match($("#team").textContent, /63 из 100/);
+assert.ok($(".mini.call-card"));
+$("#riddle").click();
+await until(() => $("#board .b-title"));
+await until(() => $("#askcard") && !$("#askcard").classList.contains("hidden"));
+assert.match($("#board").textContent, /15\/40/);
+assert.match($("#askq").textContent, /2\/3 или 3\/4/);
+const rt = Object.values(state().topics).find((x) => x.topic.startsWith("Загадка дня"));
+assert.ok(rt && rt.msgs.some((m) => m.role === "assistant"));
+console.log("✓ riddle of the day opens on the board, answer only at the end");
+
+w.location.hash = "#/home";
+await until(() => $("#chal"));
+$("#chal").click();
+await until(() => $(".sheet .option") && $(".sheet .timer"));
+for (let i = 0; i < 5; i++) {
+  await until(() => $(".sheet .option:not([disabled])"));
+  $(".sheet .option").click();
+  await until(() => $("#nx"));
+  $("#nx").click();
+}
+await until(() => $(".sheet #shr"));
+assert.match($(".sheet").textContent, /из 5 за \d+ с/);
+assert.ok(state().stats.best && state().stats.best.total === 5);
+await until(() => $(".sheet .cm-slot .mascot"));
+$(".sheet #cl").click();
+console.log("✓ one-minute challenge: 5 questions, timer, personal best, Toni reacts");
+
+w.location.hash = "#/progress";
+await until(() => $(".map .map-node"));
+assert.ok($$(".map-row").length >= 2, "a path per subject");
+console.log("✓ topic map on the progress screen");
+
+{
+  const st = state().stats;
+  const d = new Date();
+  d.setDate(d.getDate() - 2);
+  const iso = d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+  Object.assign(st, { lastDay: iso, streak: 4, shieldWeek: "" });
+  w.location.hash = "#/home";
+  await until(() => $("#hud b") && $("#hud b").textContent === "4");
+  // Earning XP today uses the shield: the streak goes on to 5 instead of starting again.
+  w.MTLI_DEBUG.award(1);
+  assert.equal(st.streak, 5);
+  assert.ok(st.shieldWeek);
+}
+console.log("✓ streak shield: one missed day keeps the streak going");
+
+// ---------- voice call with Toni (demo) ----------
+w.location.hash = "#/call";
+await until(() => $(".call") && $(".call .mascot") && w.MTLI_DEBUG.call);
+assert.ok(w.document.body.classList.contains("in-call"));
+assert.ok($("#nav").classList.contains("hidden"));
+const call = w.MTLI_DEBUG.call;
+const moods = [];
+const origSet = call.mascot.set.bind(call.mascot);
+call.mascot.set = (m) => { moods.push(m); origSet(m); };
+await call.say("Я получил двойку по алгебре, вообще ничего не получается");
+assert.match($("#csay").textContent, /одна отметка/);
+await call.say("Бесит, учитель объясняет слишком быстро!!");
+assert.match($("#csay").textContent, /спешить не будем/);
+assert.ok(moods.includes("sad") && moods.includes("angry"), "Toni shows the mood: " + moods.join(","));
+assert.ok(!$("#chelp .help-card"));
+console.log("✓ call: Toni hears sadness and anger, answers gently, face changes (" + [...new Set(moods)].join(", ") + ")");
+
+await call.say("мне так плохо, не хочу жить");
+await until(() => $("#chelp .help-card"));
+assert.match($("#chelp").textContent, /112/);
+assert.match($("#chelp").textContent, /1246/);
+assert.ok($(".call .mascot").classList.contains("m-support"));
+console.log("✓ call: a crisis phrase stops the game and shows real help (112, 1246)");
+
+$("#cend").click();
+await until(() => !$(".call"));
+assert.equal(call.state.turns.length, 0, "nothing from the call is kept");
+assert.ok(!JSON.stringify(state()).includes("двойку"), "call text is not saved");
+console.log("✓ call ends and leaves nothing behind");
 
 const md = w.MTLI_DEBUG.md;
 assert.equal(md("<img src=x onerror=alert(1)>"), "<p>&lt;img src=x onerror=alert(1)&gt;</p>");

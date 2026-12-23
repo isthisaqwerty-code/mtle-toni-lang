@@ -5,7 +5,8 @@
   const I18N = window.MTLI_I18N;
   const SUBJECTS = window.MTLI_SUBJECTS;
   const INTERESTS = window.MTLI_INTERESTS;
-  const BOARD = window.MTLI_BOARD;
+  const RIDDLES = window.MTLI_RIDDLES || [];
+  const VERSION = "2026.12.23-2"; // bump when any file in public/ changes: it renames cached files
   const STORE_KEY = "mtli:v1";
   const INTERVALS = [1, 2, 4, 7, 15, 30]; // days until next review for Leitner box 0..5
   const MAX_MSGS = 60;
@@ -50,10 +51,55 @@
   }
 
   function t(key, vars) {
-    let s = (I18N[lang()] && I18N[lang()][key]) || I18N.ru[key] || key;
+    let s = (I18N[lang()] && I18N[lang()][key]) || (I18N.ru && I18N.ru[key]) || key;
     if (vars) for (const k in vars) s = s.split("{" + k + "}").join(String(vars[k]));
     return s;
   }
+
+  // ---------------- lazy files ----------------
+  // The first screen needs only i18n.js, one language file, styles.css and this file.
+  // The board engine, the mascot, the voice call and demo answers load when they are first needed.
+  const LAZY = {
+    board: ["board.js", () => window.MTLI_BOARD],
+    mascot: ["mascot.js", () => window.MTLI_MASCOT],
+    call: ["call.js", () => window.MTLI_CALL],
+    demo: ["demo.js", () => window.MTLI_DEMO],
+    ru: ["lang/ru.js", () => I18N.ru],
+    uz: ["lang/uz.js", () => I18N.uz],
+    en: ["lang/en.js", () => I18N.en]
+  };
+  const loading = {};
+
+  function need(name) {
+    const [file, ready] = LAZY[name];
+    if (ready()) return Promise.resolve(ready());
+    if (!loading[name]) {
+      loading[name] = new Promise((resolve, reject) => {
+        const s = document.createElement("script");
+        s.src = file + "?v=" + VERSION;
+        s.async = true;
+        s.onload = () => (ready() ? resolve(ready()) : reject(new Error("load")));
+        s.onerror = () => { delete loading[name]; reject(new Error("load")); };
+        document.head.appendChild(s);
+      });
+    }
+    return loading[name];
+  }
+
+  // Warm the cache for the lesson screen once the first screen is shown and the phone is idle.
+  function prefetch(names) {
+    const run = () => names.forEach((n) => need(n).catch(() => {}));
+    if ("requestIdleCallback" in window) requestIdleCallback(run, { timeout: 4000 });
+    else setTimeout(run, 1500);
+  }
+
+  let DEMO = null;
+  async function demo() {
+    if (!DEMO) DEMO = (await need("demo"))(lang);
+    return DEMO;
+  }
+
+  const B = () => window.MTLI_BOARD;
 
   function uid() {
     if (crypto.randomUUID) return crypto.randomUUID();
@@ -161,18 +207,34 @@
 
   // ---------------- XP, streak and daily goal ----------------
 
+  // Streak shield: one missed day per week doesn't break the streak, so a sick day isn't a punishment.
+  function weekOf(iso) {
+    const d = new Date(iso + "T00:00:00");
+    d.setDate(d.getDate() - ((d.getDay() + 6) % 7));
+    return isoDay(d);
+  }
+
+  function shieldFree() {
+    return state.stats.shieldWeek !== weekOf(isoDay(today()));
+  }
+
   function currentStreak() {
     const st = state.stats;
     if (!st.lastDay) return 0;
     const gap = -daysUntil(st.lastDay);
-    return gap <= 1 ? st.streak : 0;
+    return gap <= 1 || (gap === 2 && shieldFree()) ? st.streak : 0;
   }
 
   function award(n) {
     const st = state.stats;
     const day = isoDay(today());
     if (st.lastDay !== day) {
-      st.streak = st.lastDay && -daysUntil(st.lastDay) === 1 ? st.streak + 1 : 1;
+      const gap = st.lastDay ? -daysUntil(st.lastDay) : 99;
+      if (gap === 2 && shieldFree()) {
+        st.shieldWeek = weekOf(day);
+        toast(t("streak.shield"));
+      }
+      st.streak = gap === 1 || (gap === 2 && st.shieldWeek === weekOf(day)) ? st.streak + 1 : 1;
       st.lastDay = day;
       st.dayXp = 0;
     }
@@ -318,7 +380,7 @@
     },
 
     async post(path, body) {
-      if (this.offline) return DEMO.classApi(path, body);
+      if (this.offline) return (await demo()).classApi(path, body);
       try {
         const r = await fetch(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
         const data = await r.json().catch(() => ({}));
@@ -329,202 +391,58 @@
     },
 
     // One tutor reply = one board script. The page repairs whatever the model got wrong.
-    async board(payload) {
-      if (this.demo) return BOARD.normalize(await DEMO.board(payload));
+    // The answer streams in: onPartial gets the steps finished so far, so the board starts
+    // drawing step 1 while the model is still writing step 3.
+    async board(payload, onPartial) {
+      const BOARD = await need("board");
+      if (this.demo) {
+        const full = BOARD.normalize(await (await demo()).board(payload));
+        if (onPartial && full.steps.length > 1) {
+          onPartial({ title: full.title, steps: full.steps.slice(0, 1) });
+          await new Promise((r) => setTimeout(r, 250));
+        }
+        return full;
+      }
+      if (this.offline) throw new Error("generic");
+      let r;
+      try {
+        r = await fetch("/api/board", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...payload, stream: Boolean(onPartial) }) });
+      } catch (e) {
+        throw new Error("generic");
+      }
+      if (!r.ok) {
+        const d = await r.json().catch(() => ({}));
+        throw new Error(d.error || "generic");
+      }
+      if ((r.headers.get("Content-Type") || "").includes("application/json") || !r.body || !onPartial) return BOARD.normalize(await r.json());
+      const reader = r.body.getReader();
+      const dec = new TextDecoder();
+      let text = "";
+      let shown = 0;
+      for (;;) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        text += dec.decode(value, { stream: true });
+        const part = BOARD.partial(text);
+        if (part.steps.length > shown) {
+          shown = part.steps.length;
+          onPartial(BOARD.normalize(part));
+        }
+      }
+      const parsed = BOARD.extractJson(text);
+      if (parsed && Array.isArray(parsed.steps) && parsed.steps.length) return BOARD.normalize(parsed);
+      if (shown) return BOARD.normalize(BOARD.partial(text));
+      // The stream was unusable: ask again without streaming, so the server can try the next model.
       const res = await this.post("/api/board", payload);
       if (!res.ok) throw new Error(res.error || "generic");
       return BOARD.normalize(res.data);
     },
 
     async quiz(payload) {
-      if (this.demo) return DEMO.quiz(payload.kind);
+      if (this.demo) return (await demo()).quiz(payload.kind);
       const res = await this.post("/api/quiz", payload);
       if (!res.ok || !res.data.questions) throw new Error(res.error || "generic");
       return res.data.questions;
-    }
-  };
-
-  // ---------------- demo content (used when AI keys are missing) ----------------
-
-  const DEMO = {
-    quizzes: {
-      ru: [
-        { q: "Пиццу разрезали на 6 равных кусков, ты взял 2. Какая это дробь?", options: ["2/6", "6/2", "2/8", "4/6"], correct: 0, why: "Внизу пишем, на сколько частей разрезали (6), вверху, сколько взяли (2)." },
-        { q: "Какая дробь равна 1/2?", options: ["2/3", "3/6", "1/4", "2/2"], correct: 1, why: "3/6: делим 3 и 6 на 3 и получаем 1/2. Ровно половина." },
-        { q: "Сколько будет 1/3 + 1/3?", options: ["2/6", "1/6", "2/3", "1/9"], correct: 2, why: "Части одинаковые (трети), поэтому складываем только числители: 1 + 1 = 2. Получаем 2/3, а не 2/6." }
-      ],
-      uz: [
-        { q: "Pitsa 6 ta teng bo'lakka bo'lindi, sen 2 tasini olding. Bu qanday kasr?", options: ["2/6", "6/2", "2/8", "4/6"], correct: 0, why: "Pastga nechta qismga bo'linganini (6), tepaga nechtasi olinganini (2) yozamiz." },
-        { q: "Qaysi kasr 1/2 ga teng?", options: ["2/3", "3/6", "1/4", "2/2"], correct: 1, why: "3/6: 3 va 6 ni 3 ga bo'lsak, 1/2 chiqadi. Aynan yarmi." },
-        { q: "1/3 + 1/3 nechaga teng?", options: ["2/6", "1/6", "2/3", "1/9"], correct: 2, why: "Qismlar bir xil (uchdan bir), shuning uchun faqat suratlarni qo'shamiz: 1 + 1 = 2. Javob 2/3, 2/6 emas." }
-      ],
-      en: [
-        { q: "A pizza is cut into 6 equal slices and you take 2. Which fraction is that?", options: ["2/6", "6/2", "2/8", "4/6"], correct: 0, why: "The bottom is how many parts (6), the top is how many you took (2)." },
-        { q: "Which fraction equals 1/2?", options: ["2/3", "3/6", "1/4", "2/2"], correct: 1, why: "3/6: divide 3 and 6 by 3 and you get 1/2. Exactly half." },
-        { q: "What is 1/3 + 1/3?", options: ["2/6", "1/6", "2/3", "1/9"], correct: 2, why: "The parts are the same size (thirds), so add only the tops: 1 + 1 = 2. It's 2/3, not 2/6." }
-      ]
-    },
-
-    gaps: {
-      ru: [
-        { skill: "Порядок действий", q: "Сколько будет 2 + 3 × 4?", options: ["20", "14", "24", "9"], correct: 1, why: "Сначала умножение: 3 × 4 = 12, потом 2 + 12 = 14." },
-        { skill: "Отрицательные числа", q: "Сколько будет −5 + 8?", options: ["−13", "3", "13", "−3"], correct: 1, why: "От −5 идём на 8 шагов вправо по числовой прямой и приходим в 3." },
-        { skill: "Дроби", q: "Какая дробь больше?", options: ["1/3", "1/5", "1/8", "Они равны"], correct: 0, why: "Чем на меньшее число частей делим, тем больше каждая часть." },
-        { skill: "Проценты", q: "Сколько будет 10% от 250?", options: ["2,5", "25", "10", "250"], correct: 1, why: "10% = одна десятая: 250 ÷ 10 = 25." },
-        { skill: "Простые уравнения", q: "Реши: x + 7 = 12", options: ["x = 19", "x = 5", "x = 7", "x = −5"], correct: 1, why: "Убираем 7 с обеих сторон: x = 12 − 7 = 5." }
-      ],
-      uz: [
-        { skill: "Amallar tartibi", q: "2 + 3 × 4 nechaga teng?", options: ["20", "14", "24", "9"], correct: 1, why: "Avval ko'paytirish: 3 × 4 = 12, keyin 2 + 12 = 14." },
-        { skill: "Manfiy sonlar", q: "−5 + 8 nechaga teng?", options: ["−13", "3", "13", "−3"], correct: 1, why: "−5 dan son o'qida 8 qadam o'ngga yurib, 3 ga kelamiz." },
-        { skill: "Kasrlar", q: "Qaysi kasr katta?", options: ["1/3", "1/5", "1/8", "Teng"], correct: 0, why: "Qancha kam qismga bo'lsak, har bir qism shuncha katta bo'ladi." },
-        { skill: "Foizlar", q: "250 ning 10% i nechaga teng?", options: ["2,5", "25", "10", "250"], correct: 1, why: "10% = o'ndan bir: 250 ÷ 10 = 25." },
-        { skill: "Oddiy tenglamalar", q: "Yech: x + 7 = 12", options: ["x = 19", "x = 5", "x = 7", "x = −5"], correct: 1, why: "Ikkala tomondan 7 ni ayiramiz: x = 12 − 7 = 5." }
-      ],
-      en: [
-        { skill: "Order of operations", q: "What is 2 + 3 × 4?", options: ["20", "14", "24", "9"], correct: 1, why: "Multiply first: 3 × 4 = 12, then 2 + 12 = 14." },
-        { skill: "Negative numbers", q: "What is −5 + 8?", options: ["−13", "3", "13", "−3"], correct: 1, why: "From −5 move 8 steps right on the number line and you reach 3." },
-        { skill: "Fractions", q: "Which fraction is bigger?", options: ["1/3", "1/5", "1/8", "They're equal"], correct: 0, why: "The fewer parts you split into, the bigger each part is." },
-        { skill: "Percentages", q: "What is 10% of 250?", options: ["2.5", "25", "10", "250"], correct: 1, why: "10% is one tenth: 250 ÷ 10 = 25." },
-        { skill: "Simple equations", q: "Solve: x + 7 = 12", options: ["x = 19", "x = 5", "x = 7", "x = −5"], correct: 1, why: "Take 7 from both sides: x = 12 − 7 = 5." }
-      ]
-    },
-
-    // Sample board scripts (fractions) so the board can be shown before keys are added.
-    texts: {
-      ru: {
-        t_start: "Дроби на пицце", s1: "Представь пиццу, разрезанную на 8 равных кусков. Ты съел 3 из них.", s2: "Это и есть дробь: три восьмых.", s3: "Внизу знаменатель: на сколько равных частей разрезали целое.", w3: "8 = на сколько частей делили", s4: "Вверху числитель: сколько частей взяли.", w4: "3 = сколько частей взяли", q_start: "Друг съел 5 кусков этой же пиццы. Какая это дробь?", h_start: "Сначала посмотри, на сколько частей разрезана пицца.",
-        t_simpler: "Ещё проще", p1: "Другой пример: в коробке 4 конфеты, ты отдал другу одну.", p2: "Коробку поделили на 4 части и взяли 1. Значит, это одна четвёртая.", p3: "Нижнее число: на сколько частей делили. Верхнее: сколько взяли.", w_p3: "низ = делили, верх = взяли", q_simpler: "Если отдать 3 конфеты из 4, какая будет дробь?",
-        t_deeper: "Почему 2/4 = 1/2", d1: "2/4 и 1/2 это одно и то же: ровно половина пиццы.", d2: "Делим верх и низ на одно число, и дробь не меняется.", d3: "Частая ошибка: складывать верх с верхом, а низ с низом. Так нельзя!", d4: "Сначала делаем части одинаковыми, шестыми, и только потом складываем.", q_deeper: "Сколько будет 1/4 + 1/2?",
-        t_hint: "Подсказка", k1: "Посмотри, на сколько кусков разрезана пицца. Это число пишется внизу.", q_hint: "Сколько кусков съел друг?",
-        t_hint2: "Подсказка побольше", k2a: "Первый шаг сделаем вместе: пиццу разрезали на 8 кусков, значит внизу 8.", k2b: "Осталось одно: сколько кусков съел друг? Это число встанет наверх.", w_k2b: "друг съел … кусков", q_hint2: "Какое число встанет наверх?",
-        t_solve: "Решение по шагам", v1: "Шаг 1: на сколько частей разрезали пиццу? На 8. Это знаменатель.", w_v1: "знаменатель = 8", v2: "Шаг 2: сколько кусков съел друг? 5. Это числитель.", w_v2: "числитель = 5", v3: "Шаг 3: записываем дробь.", q_solve: "Торт разрезали на 12 кусков, гости съели 7. Какая это дробь?",
-        t_example: "Пример: доля пиццы", e1: "Каждый кусок это 1/8 пиццы. Съел x кусков, значит съел x/8 пиццы.", e2: "Нарисуем график: чем больше кусков, тем больше доля. Получается прямая.", e3: "При x = 4 получаем 4/8, то есть ровно половину.", q_example: "Сколько кусков нужно съесть, чтобы съесть 3/4 пиццы?",
-        t_chat: "Проверим", c1: "Пиццу разрезали на 8 частей, друг взял 5. Значит, дробь 5/8.", c2: "Если у тебя так же, это верно! Если нет, проверь, что внизу, а что вверху.", w_c2: "8 внизу, 5 вверху", q_chat: "Объясни своими словами, почему 8 пишется внизу.",
-        t_photo: "Задача с фото", f1: "Я прочитал задачу так. Проверь, всё ли верно.", w_f1: "Найди 3/4 от 20", f2: "Дано целое: 20. Берём три четверти от него.", f3: "Первый шаг: на сколько равных частей делим 20?", q_photo: "Сколько будет 20 ÷ 4?"
-      },
-      uz: {
-        t_start: "Pitsadagi kasrlar", s1: "Tasavvur qil: pitsa 8 ta teng bo'lakka bo'lingan. Sen 3 tasini yeding.", s2: "Mana bu kasr: sakkizdan uch.", s3: "Pastda maxraj: butun nechta teng qismga bo'lingan.", w3: "8 = nechta qismga bo'lingan", s4: "Tepada surat: nechta qism olingan.", w4: "3 = nechta qism olingan", q_start: "Do'sting o'sha pitsaning 5 bo'lagini yedi. Bu qanday kasr?", h_start: "Avval pitsa nechta qismga bo'linganiga qara.",
-        t_simpler: "Yanada soddaroq", p1: "Boshqa misol: qutida 4 ta konfet bor, bittasini do'stingga berding.", p2: "Quti 4 qismga bo'lingan, 1 tasi olingan. Demak, bu to'rtdan bir.", p3: "Pastdagi son: nechta qismga bo'lingan. Tepadagisi: nechtasi olingan.", w_p3: "past = bo'lingan, tepa = olingan", q_simpler: "4 tadan 3 ta konfet bersang, qanday kasr bo'ladi?",
-        t_deeper: "Nega 2/4 = 1/2", d1: "2/4 va 1/2 bir xil: aynan pitsaning yarmi.", d2: "Tepa va pastni bir xil songa bo'lsak, kasr o'zgarmaydi.", d3: "Ko'p uchraydigan xato: tepani tepaga, pastni pastga qo'shish. Bunday qilib bo'lmaydi!", d4: "Avval qismlarni bir xil qilamiz, oltidan, keyin qo'shamiz.", q_deeper: "1/4 + 1/2 nechaga teng?",
-        t_hint: "Yordam", k1: "Pitsa nechta bo'lakka bo'linganiga qara. Bu son pastga yoziladi.", q_hint: "Do'sting nechta bo'lak yedi?",
-        t_hint2: "Kattaroq yordam", k2a: "Birinchi qadamni birga qilamiz: pitsa 8 bo'lakka bo'lingan, demak pastda 8.", k2b: "Bittasi qoldi: do'sting nechta bo'lak yedi? Shu son tepaga yoziladi.", w_k2b: "do'stim … bo'lak yedi", q_hint2: "Tepaga qaysi son yoziladi?",
-        t_solve: "Bosqichma-bosqich yechim", v1: "1-qadam: pitsa nechta qismga bo'lingan? 8 ta. Bu maxraj.", w_v1: "maxraj = 8", v2: "2-qadam: do'sting nechta bo'lak yedi? 5 ta. Bu surat.", w_v2: "surat = 5", v3: "3-qadam: kasrni yozamiz.", q_solve: "Tort 12 bo'lakka bo'lindi, mehmonlar 7 tasini yedi. Bu qanday kasr?",
-        t_example: "Misol: pitsa ulushi", e1: "Har bir bo'lak pitsaning 1/8 qismi. x ta bo'lak yesang, x/8 qismini yeysan.", e2: "Grafik chizamiz: bo'lak ko'paygan sari ulush ham ortadi. To'g'ri chiziq chiqadi.", e3: "x = 4 bo'lsa, 4/8 chiqadi, ya'ni aynan yarmi.", q_example: "Pitsaning 3/4 qismini yeyish uchun nechta bo'lak yeyish kerak?",
-        t_chat: "Tekshiramiz", c1: "Pitsa 8 qismga bo'lingan, do'sting 5 tasini oldi. Demak, kasr 5/8.", c2: "Senda ham shunday bo'lsa, to'g'ri! Bo'lmasa, past va tepani tekshir.", w_c2: "8 pastda, 5 tepada", q_chat: "O'z so'zlaring bilan tushuntir: nega 8 pastga yoziladi?",
-        t_photo: "Suratdagi masala", f1: "Masalani shunday o'qidim. Hammasi to'g'rimi, tekshir.", w_f1: "20 ning 3/4 qismini top", f2: "Butun: 20. Uning to'rtdan uchini olamiz.", f3: "Birinchi qadam: 20 ni nechta teng qismga bo'lamiz?", q_photo: "20 ÷ 4 nechaga teng?"
-      },
-      en: {
-        t_start: "Fractions on a pizza", s1: "Picture a pizza cut into 8 equal slices. You ate 3 of them.", s2: "That's a fraction: three eighths.", s3: "The bottom is the denominator: how many equal parts the whole was cut into.", w3: "8 = how many parts", s4: "The top is the numerator: how many parts you took.", w4: "3 = how many taken", q_start: "Your friend ate 5 slices of the same pizza. Which fraction is that?", h_start: "First look at how many slices the pizza has.",
-        t_simpler: "Even simpler", p1: "Another example: a box has 4 sweets and you give one to a friend.", p2: "The box is split into 4 parts and 1 is taken. So that's one quarter.", p3: "The bottom number: how many parts. The top: how many taken.", w_p3: "bottom = parts, top = taken", q_simpler: "If you give away 3 sweets out of 4, which fraction is it?",
-        t_deeper: "Why 2/4 = 1/2", d1: "2/4 and 1/2 are the same: exactly half the pizza.", d2: "Divide the top and bottom by the same number and the fraction stays the same.", d3: "Common mistake: adding tops to tops and bottoms to bottoms. That's wrong!", d4: "First make the parts the same size, sixths, then add.", q_deeper: "What is 1/4 + 1/2?",
-        t_hint: "Hint", k1: "Look at how many slices the pizza was cut into. That number goes on the bottom.", q_hint: "How many slices did your friend eat?",
-        t_hint2: "Bigger hint", k2a: "Let's do the first step together: the pizza has 8 slices, so the bottom is 8.", k2b: "One thing left: how many slices did your friend eat? That number goes on top.", w_k2b: "friend ate … slices", q_hint2: "Which number goes on top?",
-        t_solve: "Step-by-step solution", v1: "Step 1: how many parts is the pizza cut into? 8. That's the denominator.", w_v1: "denominator = 8", v2: "Step 2: how many slices did your friend eat? 5. That's the numerator.", w_v2: "numerator = 5", v3: "Step 3: write the fraction.", q_solve: "A cake is cut into 12 pieces and guests ate 7. Which fraction is that?",
-        t_example: "Example: share of the pizza", e1: "Each slice is 1/8 of the pizza. Eat x slices and you've eaten x/8.", e2: "Let's draw it: more slices, bigger share. It's a straight line.", e3: "At x = 4 we get 4/8, exactly half.", q_example: "How many slices do you need to eat 3/4 of the pizza?",
-        t_chat: "Let's check", c1: "The pizza has 8 parts and your friend took 5. So the fraction is 5/8.", c2: "If that's what you got, it's right! If not, check what's on the bottom and the top.", w_c2: "8 bottom, 5 top", q_chat: "Explain in your own words why 8 goes on the bottom.",
-        t_photo: "Problem from the photo", f1: "Here's how I read the problem. Check that it's right.", w_f1: "Find 3/4 of 20", f2: "The whole is 20. We take three quarters of it.", f3: "First step: into how many equal parts do we split 20?", q_photo: "What is 20 ÷ 4?"
-      }
-    },
-
-    script(mode, l) {
-      const x = this.texts[l] || this.texts.ru;
-      const W = (id, text, style, color, inline) => ({ t: "write", id, text, style: style || "note", color: color || "white", inline: Boolean(inline) });
-      const S = {
-        start: { title: x.t_start, steps: [
-          { say: x.s1, board: [{ t: "pie", id: "p", parts: 8, filled: 3 }] },
-          { say: x.s2, board: [W("f", "3/8", "formula", "yellow")] },
-          { say: x.s3, board: [W("d", x.w3, "note", "blue"), { t: "arrow", from: "f", to: "d" }, { t: "underline", id: "d", color: "blue" }] },
-          { say: x.s4, board: [W("n", x.w4, "note", "orange"), { t: "circle", id: "f" }] }
-        ], check: { q: x.q_start, hint: x.h_start } },
-        simpler: { title: x.t_simpler, steps: [
-          { say: x.p1, board: [{ t: "pie", id: "p", parts: 4, filled: 1 }] },
-          { say: x.p2, board: [W("a", "1/4", "formula", "yellow")] },
-          { say: x.p3, board: [W("b", x.w_p3), { t: "underline", id: "b" }] }
-        ], check: { q: x.q_simpler, hint: "" } },
-        deeper: { title: x.t_deeper, steps: [
-          { say: x.d1, board: [{ t: "pie", id: "p", parts: 4, filled: 2 }, W("a", "2/4", "formula", "yellow"), W("eq", "=", "formula", "white", true), W("b", "1/2", "formula", "yellow", true)] },
-          { say: x.d2, board: [{ t: "arrow", from: "a", to: "b", label: "÷2" }] },
-          { say: x.d3, board: [W("w", "1/2 + 1/3 = 2/5", "formula", "red"), { t: "strike", id: "w" }] },
-          { say: x.d4, board: [W("r", "3/6 + 2/6 = 5/6", "formula", "green"), { t: "circle", id: "r", color: "green" }] }
-        ], check: { q: x.q_deeper, hint: "" } },
-        hint: { title: x.t_hint, steps: [
-          { say: x.k1, board: [W("a", "?/8", "formula", "yellow"), { t: "underline", id: "a", color: "orange" }] }
-        ], check: { q: x.q_hint, hint: "" } },
-        hint2: { title: x.t_hint2, steps: [
-          { say: x.k2a, board: [W("a", "□/8", "formula", "yellow")] },
-          { say: x.k2b, board: [W("b", x.w_k2b, "note", "orange"), { t: "arrow", from: "b", to: "a", color: "orange" }] }
-        ], check: { q: x.q_hint2, hint: "" } },
-        solve: { title: x.t_solve, steps: [
-          { say: x.v1, board: [W("a", x.w_v1, "note", "blue")] },
-          { say: x.v2, board: [W("b", x.w_v2, "note", "orange")] },
-          { say: x.v3, board: [W("c", "5/8", "formula", "yellow"), { t: "circle", id: "c", color: "green" }] }
-        ], check: { q: x.q_solve, hint: "" } },
-        example: { title: x.t_example, steps: [
-          { say: x.e1, board: [W("a", "y = x/8", "formula", "yellow")] },
-          { say: x.e2, board: [{ t: "graph", id: "g", fn: "x/8", xmin: 0, xmax: 8 }] },
-          { say: x.e3, board: [W("b", "4/8 = 1/2", "formula", "green"), { t: "underline", id: "b", color: "green" }] }
-        ], check: { q: x.q_example, hint: "" } },
-        chat: { title: x.t_chat, steps: [
-          { say: x.c1, board: [W("a", "5/8", "formula", "yellow")] },
-          { say: x.c2, board: [W("b", x.w_c2), { t: "underline", id: "b" }] }
-        ], check: { q: x.q_chat, hint: "" } },
-        photo: { title: x.t_photo, steps: [
-          { say: x.f1, board: [W("a", x.w_f1, "formula", "white")] },
-          { say: x.f2, board: [{ t: "numberline", id: "n", from: 0, to: 20, step: 5, marks: [{ v: 20, label: "20" }] }] },
-          { say: x.f3, board: [W("b", "20 ÷ 4 = ?", "formula", "yellow"), { t: "circle", id: "b" }] }
-        ], check: { q: x.q_photo, hint: "" } }
-      };
-      return S[mode] || S.chat;
-    },
-
-    async board(payload) {
-      await new Promise((r) => setTimeout(r, 450));
-      return this.script(payload.image ? "photo" : payload.mode, payload.lang);
-    },
-
-    async quiz(kind) {
-      await new Promise((r) => setTimeout(r, 500));
-      const set = kind === "gaps" ? this.gaps : this.quizzes;
-      return JSON.parse(JSON.stringify(set[lang()] || set.ru));
-    },
-
-    plans: {
-      ru: "1. Цель\nУченики понимают тему «{topic}» и решают простые задачи без ошибок.\n\n2. Типичные ошибки\n- Путают, что пишется сверху, а что снизу.\n- Складывают знаменатели.\n\n3. План по минутам\n0-3: вопрос классу: как разделить лепёшку на 4 человек поровну?\n3-8: на доске круг из 8 частей, закрашиваем 3. Записываем 3/8 и подписываем числитель и знаменатель.\n8-13: работа в парах, задачи 1-4.\n13-15: проверка ответов, разбор одной ошибки.\n\n4. Задачи\n1) Пицца из 6 кусков, съели 2. Дробь? (2/6)\n2) Какая дробь больше: 1/3 или 1/5? (1/3)\n3) 2/4 = ?/2 (1)\n4) 1/4 + 2/4 = ? (3/4)\n5) 1/2 + 1/3 = ? (5/6)\n\n5. Вопрос на выходе\nПочему 1/2 + 1/3 не равно 2/5?",
-      uz: "1. Maqsad\nO'quvchilar «{topic}» mavzusini tushunadi va oddiy masalalarni xatosiz yechadi.\n\n2. Ko'p uchraydigan xatolar\n- Tepaga va pastga nima yozilishini adashtiradi.\n- Maxrajlarni qo'shib yuboradi.\n\n3. Daqiqalar bo'yicha reja\n0-3: sinfga savol: nonni 4 kishiga qanday teng bo'lamiz?\n3-8: doskada 8 qismli doira, 3 tasini bo'yaymiz. 3/8 ni yozamiz, surat va maxrajni belgilaymiz.\n8-13: juftlikda ishlash, 1-4 masalalar.\n13-15: javoblarni tekshirish, bitta xatoni tahlil qilish.\n\n4. Masalalar\n1) 6 bo'lakli pitsadan 2 tasi yeyildi. Kasr? (2/6)\n2) Qaysi katta: 1/3 yoki 1/5? (1/3)\n3) 2/4 = ?/2 (1)\n4) 1/4 + 2/4 = ? (3/4)\n5) 1/2 + 1/3 = ? (5/6)\n\n5. Yakuniy savol\nNega 1/2 + 1/3 2/5 ga teng emas?",
-      en: "1. Goal\nStudents understand \"{topic}\" and solve simple problems without mistakes.\n\n2. Typical mistakes\n- Mixing up what goes on top and bottom.\n- Adding the denominators.\n\n3. Plan by minutes\n0-3: ask the class how to share a flatbread equally among 4 people.\n3-8: draw a circle in 8 parts, shade 3. Write 3/8 and label numerator and denominator.\n8-13: pair work, tasks 1-4.\n13-15: check answers, go over one mistake.\n\n4. Tasks\n1) A pizza of 6 slices, 2 eaten. Fraction? (2/6)\n2) Which is bigger: 1/3 or 1/5? (1/3)\n3) 2/4 = ?/2 (1)\n4) 1/4 + 2/4 = ? (3/4)\n5) 1/2 + 1/3 = ? (5/6)\n\n5. Exit question\nWhy is 1/2 + 1/3 not 2/5?"
-    },
-    assignment: null,
-
-    // Local stand-in for the class endpoints when there is no server (static preview only).
-    classApi(path, body) {
-      if (path === "/api/class/create") return { ok: true, data: { code: "K7M2QX", className: body.className } };
-      if (path === "/api/class/join") return { ok: true, data: { ok: true, className: "8-Б" } };
-      if (path === "/api/progress" || path === "/api/flag") return { ok: true, data: { ok: true } };
-      if (path === "/api/class/info") return { ok: true, data: { className: "8-Б", assignment: this.assignment || null } };
-      if (path === "/api/class/assign") {
-        this.assignment = { subject: body.subject, topic: body.topic };
-        return { ok: true, data: { ok: true, assignment: this.assignment } };
-      }
-      if (path === "/api/class/plan") return { ok: true, data: { plan: (this.plans[lang()] || this.plans.ru).replace("{topic}", body.topic) } };
-      if (path === "/api/class/report") {
-        return {
-          ok: true,
-          data: {
-            className: "8-Б (демо)",
-            code: body.code,
-            students: [
-              { name: "Азиз", grade: 8, topics: [{ subject: "math", topic: "Дроби", last: 100 }, { subject: "physics", topic: "Закон Ома", last: 33 }] },
-              { name: "Малика", grade: 8, topics: [{ subject: "math", topic: "Дроби", last: 67 }, { subject: "physics", topic: "Закон Ома", last: 67 }] },
-              { name: "Тимур", grade: 8, topics: [{ subject: "math", topic: "Дроби", last: 33 }] }
-            ],
-            topics: [
-              { subject: "physics", topic: "Закон Ома", students: 2, avg: 50, struggling: ["Азиз"] },
-              { subject: "math", topic: "Дроби", students: 3, avg: 67, struggling: ["Тимур"] }
-            ]
-          }
-        };
-      }
-      return { ok: false, error: "generic" };
     }
   };
 
@@ -550,15 +468,17 @@
     if (!state.profile && name !== "teacher") r = "welcome";
 
     $view.innerHTML = "";
-    if (api.demo && r !== "welcome") $view.appendChild(h('<div class="banner">' + esc(t("demo")) + "</div>"));
+    const noNet = typeof navigator !== "undefined" && navigator.onLine === false;
+    if (api.demo && r !== "welcome") $view.appendChild(h('<div class="banner">' + esc(t(noNet ? "offline" : "demo")) + "</div>"));
 
-    const views = { welcome: viewWelcome, home: viewHome, subject: viewSubject, learn: viewLearn, gaps: viewGaps, progress: viewProgress, teacher: viewTeacher, settings: viewSettings };
+    document.body.classList.toggle("in-call", r === "call");
+    const views = { welcome: viewWelcome, home: viewHome, subject: viewSubject, learn: viewLearn, gaps: viewGaps, progress: viewProgress, teacher: viewTeacher, settings: viewSettings, call: viewCall };
     (views[r] || viewHome)(arg ? decodeURIComponent(arg) : "");
 
     for (const a of document.querySelectorAll("#nav a")) {
       a.setAttribute("aria-current", a.dataset.route === r || ((r === "subject" || r === "gaps") && a.dataset.route === "home") ? "page" : "false");
     }
-    document.getElementById("nav").classList.toggle("hidden", r === "welcome");
+    document.getElementById("nav").classList.toggle("hidden", r === "welcome" || r === "call");
     paintChrome();
     window.scrollTo(0, 0);
   }
@@ -719,9 +639,28 @@
     }
     const st = state.stats;
     const dayXp = st.lastDay === isoDay(today()) ? st.dayXp : 0;
+    const hour = new Date().getHours();
+    const greet = hour < 12 ? "greet.morning" : hour < 18 ? "greet.day" : "greet.evening";
+    const last = all.slice().sort((a, b) => (b.updated || 0) - (a.updated || 0))[0];
+    const riddle = riddleOfDay();
+    const best = st.best;
+    const goalDone = st.goalHit === isoDay(today());
     $view.appendChild(h(`
-      <h1 class="chalk-h">${esc(t("home.hi", { name: p.name }))}</h1>
+      <div class="home-hero">
+        <div id="hm" class="hm-slot" role="button" tabindex="0" aria-label="${esc(t("call.card"))}"></div>
+        <div class="t">
+          <h1 class="chalk-h">${esc(t(greet, { name: p.name }))}</h1>
+          <p>${esc(last ? t("greet.last", { topic: last.topic }) : t("greet.new"))}</p>
+        </div>
+      </div>
       <p class="lead">${esc(t("streak.goal", { x: dayXp, goal: DAILY_GOAL }))} · ${esc(t("streak.days", { n: currentStreak() }))}</p>
+      ${goalDone ? `<p class="rest">${esc(t("rest.goalDone"))}</p>` : ""}
+      <div class="duo">
+        ${riddle ? `<button class="mini riddle" type="button" id="riddle"><span class="k">${icon("help")}${esc(t("riddle.title"))}</span><b>${esc(riddle.q[lang()])}</b><span class="small">${esc(t("riddle.open"))} ›</span></button>` : ""}
+        <button class="mini challenge" type="button" id="chal"><span class="k">${icon("flame")}${esc(t("challenge.title"))}</span><b>${esc(t("challenge.sub"))}</b><span class="small muted">${best ? esc(t("challenge.best", best)) : esc(t("challenge.go")) + " ›"}</span></button>
+        <a class="mini call-card" href="#/call"><span class="k">${icon("mic")}${esc(t("call.title"))}</span><b>${esc(t("call.card"))}</b><span class="small">${esc(t("call.cardSub"))}</span></a>
+      </div>
+      <div id="team"></div>
       <div class="ask-big">
         <p class="ask-title">${esc(t("home.askBig"))}</p>
         ${composerHtml("askf")}
@@ -739,6 +678,110 @@
       openTopic("other", image ? t("board.photo") + ": " + (text.trim() || new Date().toLocaleDateString()) : q.length > 60 ? q.slice(0, 57) + "…" : q, q, image ? { data: image, thumb } : null);
     });
     showAssignment(p);
+    const rb = $view.querySelector("#riddle");
+    if (rb) rb.addEventListener("click", () => openTopic(riddle.subject, t("riddle.title") + ": " + riddle.topic[lang()], riddle.q[lang()], null, "riddle"));
+    $view.querySelector("#chal").addEventListener("click", openChallenge);
+    const slot = $view.querySelector("#hm");
+    slot.addEventListener("click", () => go("#/call"));
+    slot.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); go("#/call"); } });
+    need("mascot").then((M) => {
+      if (!document.body.contains(slot) || slot.firstChild) return;
+      const m = new M.Mascot(slot, 92);
+      m.set(goalDone ? "proud" : hour >= 21 ? "calm" : "curious");
+    }, () => {});
+  }
+
+  // One riddle per day, the same for everyone that day, so friends can talk about it.
+  function riddleOfDay() {
+    if (!RIDDLES.length) return null;
+    if (api.demo) return RIDDLES[0]; // the demo has a prepared board for the first riddle only
+    const n = Math.floor(today().getTime() / 86400000);
+    return RIDDLES[((n % RIDDLES.length) + RIDDLES.length) % RIDDLES.length];
+  }
+
+  function paintTeam(team) {
+    const box = $view.querySelector("#team");
+    if (!box || !team || !team.goal) return;
+    const pct = Math.min(100, Math.round((team.done / team.goal) * 100));
+    box.innerHTML = `<div class="card team"><b>${icon("users")} ${esc(t("team.title"))}</b>
+      <div class="bar progressbar"><i style="width:${pct}%"></i></div>
+      <span class="small muted">${esc(t("team.progress", { done: team.done, goal: team.goal }))}</span></div>`;
+  }
+
+  // One-minute challenge: 5 quick questions against your own best time. No leaderboard.
+  function openChallenge() {
+    const all = topicList().sort((a, b) => (b.updated || 0) - (a.updated || 0)).slice(0, 3);
+    const topic = all.length ? all.map((x) => x.topic).join(", ") : "";
+    let started = 0;
+    let tick = 0;
+    runQuizSheet({
+      title: t("challenge.title"),
+      timer: () => (started ? Math.round((Date.now() - started) / 1000) : 0),
+      load: async () => {
+        const qs = api.demo
+          ? await (await demo()).quiz("challenge")
+          : await api.quiz({ lang: lang(), grade: state.profile.grade, subject: all.length ? all[0].subject : "math", topic: topic || "basics", count: 5 });
+        started = Date.now();
+        tick = setInterval(() => {
+          const el = document.querySelector(".sheet .timer");
+          if (el) el.textContent = Math.round((Date.now() - started) / 1000) + " s";
+          else clearInterval(tick);
+        }, 500);
+        return qs;
+      },
+      onFinish(questions, answers, sheet, close) {
+        clearInterval(tick);
+        const total = questions.length;
+        const score = questions.reduce((n, q, i) => n + (answers[i] === q.correct ? 1 : 0), 0);
+        const secs = Math.round((Date.now() - started) / 1000);
+        const st = state.stats;
+        const isBest = !st.best || score > st.best.score || (score === st.best.score && secs < st.best.s);
+        if (isBest) st.best = { score, total, s: secs };
+        award(2 * score + 1);
+        save();
+        const shareText = t("challenge.shareText", { score, total, s: secs });
+        sheet.innerHTML = `<div style="text-align:center">
+            <div id="cm" class="cm-slot"></div>
+            <div class="score">${esc(t("challenge.result", { score, total, s: secs }))}</div>
+            <p style="font-weight:700">${esc(isBest ? t("challenge.newBest") : t("challenge.best", st.best))}</p>
+          </div>
+          <div class="stack" style="margin-top:12px">
+            <button class="btn primary block" type="button" id="shr">${icon("share")}${esc(t("challenge.share"))}</button>
+            <button class="btn block" type="button" id="cl">${esc(t("quiz.close"))}</button>
+          </div>`;
+        mountMascot(sheet.querySelector("#cm"), score === total ? "proud" : score / total < 0.6 ? "sad" : "joy");
+        sheet.querySelector("#cl").addEventListener("click", close);
+        sheet.querySelector("#shr").addEventListener("click", async () => {
+          try {
+            if (navigator.share) await navigator.share({ text: shareText });
+            else { await navigator.clipboard.writeText(shareText); toast(t("teacher.copied")); }
+          } catch (e) { /* cancelled */ }
+        });
+      }
+    });
+  }
+
+  // Small Toni next to a result: shows the feeling, then moves to a steadier one.
+  function mountMascot(slot, mood) {
+    if (!slot) return;
+    need("mascot").then((M) => {
+      if (!document.body.contains(slot)) return;
+      const m = new M.Mascot(slot, 84);
+      m.react(mood, 1800);
+    }, () => {});
+  }
+
+  function viewCall() {
+    const here = current;
+    $view.innerHTML = `<div class="loader"><span class="typing"><i></i><i></i><i></i></span></div>`;
+    Promise.all([need("mascot"), need("call")]).then(([, C]) => {
+      if (current !== here) return;
+      const h = api.health || {};
+      const mode = api.demo ? "demo" : h.voice && h.voice.stt ? "real" : "browser";
+      const session = C.open($view, { t, esc, icon, lang: lang(), profile: state.profile, mode, health: h, onClose: () => go("#/home") });
+      cleanup = () => session.close();
+      window.MTLI_DEBUG.call = session;
+    }, () => { $view.innerHTML = ""; toast(t("err.generic")); });
   }
 
   function showAssignment(p) {
@@ -755,11 +798,14 @@
       if (!res.ok) return;
       p.assignment = res.data.assignment || null;
       save();
-      if (document.body.contains(box)) paint(p.assignment);
+      if (document.body.contains(box)) {
+        paint(p.assignment);
+        paintTeam(res.data.team);
+      }
     });
   }
 
-  function openTopic(subject, topic, firstQuestion, image) {
+  function openTopic(subject, topic, firstQuestion, image, mode) {
     const key = topicKey(subject, topic);
     if (!state.topics[key]) {
       state.topics[key] = { subject, topic: topic.trim().slice(0, 100), box: 0, due: "", last: null, attempts: 0, msgs: [], created: Date.now(), updated: Date.now() };
@@ -767,7 +813,7 @@
     const tp = state.topics[key];
     if (firstQuestion) {
       tp.msgs.push({ role: "user", content: firstQuestion.slice(0, 2000), thumb: image ? image.thumb : undefined });
-      tp.pending = "chat";
+      tp.pending = mode || "chat";
       pendingImage = image || null;
       award(2);
     } else if (!tp.msgs.length) {
@@ -808,6 +854,15 @@
       go("#/home");
       return;
     }
+    if (!B()) {
+      // First lesson of the visit: fetch the board engine (about 9 KB), then draw the screen.
+      $view.appendChild(h(`<div class="loader"><span class="typing"><i></i><i></i><i></i></span>${esc(t("board.preparing"))}</div>`));
+      const here = current;
+      need("board").then(() => { if (current === here) route(); }, () => toast(t("err.generic")));
+      return;
+    }
+    const BOARD = B();
+    const startedAt = Date.now();
     document.body.classList.add("in-lesson");
     const subj = subjectById(tp.subject);
     $view.innerHTML = "";
@@ -851,6 +906,7 @@
     const loader = $view.querySelector("#loader");
     const form = $view.querySelector("#cf");
     let busy = false;
+    let restShown = false;
     let hints = 0; // hint ladder: hint -> bigger hint -> full solution
     const hintModes = ["hint", "hint2", "solve"];
     let shownIndex = -1; // which assistant message is on the board
@@ -938,10 +994,20 @@
         .filter((m) => m.role === "user" || m.role === "assistant")
         .slice(-12)
         .map((m) => ({ role: m.role, content: m.role === "assistant" ? BOARD.scriptToText(BOARD.normalize(m.script)) : m.content }));
+      let streamed = false;
       try {
         const script = await api.board({
           lang: lang(), grade: state.profile.grade, subject: tp.subject, topic: tp.topic, mode,
           interests: state.profile.interests || [], messages: history, image: image || undefined
+        }, (part) => {
+          // First steps are ready: start drawing while the rest is still being written.
+          loader.classList.add("hidden");
+          if (!streamed) {
+            streamed = true;
+            shownIndex = tp.msgs.length;
+            player.streaming = true;
+            player.load(part, true);
+          } else player.extend(part);
         });
         tp.msgs.push({ role: "assistant", script });
         if (tp.msgs.length > MAX_MSGS) tp.msgs = tp.msgs.slice(-MAX_MSGS);
@@ -949,8 +1015,17 @@
         tp.updated = Date.now();
         save();
         setBusy(false);
-        show(tp.msgs.length - 1, true);
+        if (streamed) {
+          shownIndex = lastAssistantIndex();
+          player.extend(script);
+          player.endStream();
+        } else show(tp.msgs.length - 1, true);
+        if (!restShown && Date.now() - startedAt > 20 * 60000) {
+          restShown = true;
+          toast(t("rest.break"));
+        }
       } catch (e) {
+        player.streaming = false;
         setBusy(false);
         const code = e && e.message;
         cap.innerHTML = `${esc(I18N[lang()]["err." + code] ? t("err." + code) : t("learn.error"))} <button class="linkbtn" type="button" id="retry">${esc(t("learn.retry"))}</button>`;
@@ -1177,7 +1252,7 @@
       .map((m, i) => {
         if (m.role === "user") return `<div class="h-you">${esc(m.content)}</div>`;
         if (m.role === "event") return `<div class="event ${m.low ? "low" : ""}"><span>${icon("check")}${esc(m.content)}</span></div>`;
-        const s = BOARD.normalize(m.script);
+        const s = B().normalize(m.script);
         return `<button class="item h-toni" type="button" data-i="${i}"><span class="emoji">${icon("play")}</span><span class="body"><span class="title">${esc(s.title || s.steps[0].say)}</span><span class="meta">${esc(t("board.step", { k: 1, n: s.steps.length }))}</span></span></button>`;
       })
       .join("");
@@ -1219,7 +1294,7 @@
     function showQ() {
       const q = questions[idx];
       sheet.innerHTML = `
-        <div class="row"><b style="flex:1">${esc(opts.title)}</b><button class="btn ghost" type="button" data-x aria-label="×">${icon("close")}</button></div>
+        <div class="row"><b style="flex:1">${esc(opts.title)}</b>${opts.timer ? `<span class="timer">${opts.timer()} s</span>` : ""}<button class="btn ghost" type="button" data-x aria-label="×">${icon("close")}</button></div>
         <div class="progressbar"><i style="width:${(idx / questions.length) * 100}%"></i></div>
         <p class="muted small" style="margin:0 0 4px">${esc(t("quiz.q", { n: idx + 1, total: questions.length }))}</p>
         <p style="font-size:18px;font-weight:700;margin:0 0 8px">${esc(q.q)}</p>
@@ -1285,6 +1360,7 @@
         const msg = score === total ? t("quiz.great") : score / total >= 0.6 ? t("quiz.ok") : t("quiz.low");
         sheet.innerHTML = `
           <div style="text-align:center">
+            <div id="qm" class="cm-slot"></div>
             <div class="score">${esc(t("quiz.result", { score, total }))}</div>
             <p style="margin:6px 0 4px;font-weight:600">${esc(msg)}</p>
             <p class="muted small" style="margin:0 0 6px">${dots(tp.box)} ${esc(t("progress.level", { n: tp.box }))}</p>
@@ -1294,6 +1370,7 @@
             ${wrong.length ? `<button class="btn primary block" type="button" id="mist">${esc(t("learn.mistakes"))}</button>` : ""}
             <button class="btn block" type="button" id="cl">${esc(t("quiz.close"))}</button>
           </div>`;
+        mountMascot(sheet.querySelector("#qm"), score === total ? "proud" : score / total < 0.6 ? "sad" : "joy");
         sheet.querySelector("#cl").addEventListener("click", close);
         const m = sheet.querySelector("#mist");
         if (m) m.addEventListener("click", () => {
@@ -1318,10 +1395,22 @@
         <div class="card stat"><b>${checks}</b><span>${esc(t("progress.checks"))}</span></div>
         <div class="card stat"><b>${dueN}</b><span>${esc(t("progress.dueCount"))}</span></div>
       </div>
+      ${all.length ? topicMap(all) : ""}
       ${all.length ? `<div class="list">${all.map((x) => topicItem(x, isDue(x) ? "due" : "")).join("")}</div>
         <button class="btn block" type="button" id="parent" style="margin-top:16px">${esc(t("progress.parent"))}</button>` : `<div class="card muted">${esc(t("progress.empty"))}</div>`}`));
     const pb = $view.querySelector("#parent");
     if (pb) pb.addEventListener("click", () => shareParentReport(all, checks, dueN));
+  }
+
+  // Topic map: each subject is a path, each topic a dot that gets brighter as it is learned (Leitner box 0..5).
+  function topicMap(all) {
+    const rows = SUBJECTS.map((s) => {
+      const list = all.filter((x) => x.subject === s.id).sort((a, b) => (a.created || 0) - (b.created || 0));
+      if (!list.length) return "";
+      const nodes = list.map((x) => `<a class="map-node" href="#/learn/${encodeURIComponent(x.key)}" style="--tint:${s.tint};--lv:${x.box || 0}" title="${esc(x.topic)}" aria-label="${esc(x.topic)}: ${esc(t("progress.level", { n: x.box || 0 }))}">${x.box || 0}</a>`);
+      return `<div class="map-row"><span class="lbl">${esc(s.name[lang()])}</span><div class="map-path">${nodes.join('<span class="map-link"></span>')}</div></div>`;
+    }).join("");
+    return `<div class="card map"><b>${esc(t("map.title"))}</b><p class="small muted" style="margin:2px 0 0">${esc(t("map.hint"))}</p>${rows}</div>`;
   }
 
   function shareParentReport(all, checks, dueN) {
@@ -1622,7 +1711,7 @@
     if (state.profile) state.profile.lang = b.dataset.lang;
     state.lang = b.dataset.lang;
     save();
-    route();
+    need(b.dataset.lang).then(route, () => toast("Network error"));
   });
 
   window.addEventListener("hashchange", () => {
@@ -1639,7 +1728,15 @@
     go(a.getAttribute("href"));
   });
 
-  api.check().then(route);
+  Promise.all([api.check(), need(lang()).catch(() => need("ru"))]).then(() => {
+    route();
+    prefetch(api.demo ? ["mascot", "board", "demo"] : ["mascot", "board"]);
+  });
 
-  window.MTLI_DEBUG = { api, getState: () => state, md, applyResult, DEMO };
+  // Offline shell: the app opens without internet and on a weak connection loads from the phone.
+  if ("serviceWorker" in navigator && location.protocol === "https:") {
+    window.addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => {}));
+  }
+
+  window.MTLI_DEBUG = { api, getState: () => state, md, applyResult, demo, need, award };
 })();

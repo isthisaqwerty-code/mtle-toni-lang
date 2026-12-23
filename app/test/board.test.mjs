@@ -137,3 +137,36 @@ test("player plays steps in order, then back, replay and next", async () => {
   p.next();
   await until(() => p.k === 2 && cap.textContent === "три");
 });
+
+test("streaming: finished steps are read from a half-written answer", () => {
+  const full = JSON.stringify({ title: "Дроби \"3/8\"", steps: [{ say: "один {скобка}", board: [{ t: "write", id: "a", text: "1/2 }" }] }, { say: "два", board: [{ t: "circle", id: "a" }] }], check: { q: "?" } });
+  assert.equal(B.partial(full.slice(0, 20)).steps.length, 0);
+  const cut = full.indexOf("два") - 5;
+  const p1 = B.partial(full.slice(0, cut));
+  assert.equal(p1.title, "Дроби \"3/8\"");
+  assert.equal(p1.steps.length, 1);
+  assert.equal(B.partial(full).steps.length, 2);
+  // Ids stay the same as more steps arrive, so the circle in step 2 still finds step 1's text.
+  const a = B.normalize(p1);
+  const b = B.normalize(B.partial(full));
+  assert.equal(JSON.stringify(a.steps[0]), JSON.stringify(b.steps[0]));
+  assert.equal(b.steps[1].board[0].t, "circle");
+});
+
+test("streaming: the player waits for the next step instead of stopping", async () => {
+  const board = w.document.getElementById("b");
+  const cap = w.document.getElementById("c");
+  const states = [];
+  const p = new B.Player({ board, caption: cap, onState: (s) => states.push(s) });
+  const s2 = B.normalize({ title: "t", steps: [{ say: "один", board: [{ t: "write", id: "a", text: "1" }] }, { say: "два", board: [{ t: "write", id: "b", text: "2" }] }], check: { q: "вопрос?" } });
+  const until = async (fn) => { for (let i = 0; i < 400 && !fn(); i++) await new Promise((r) => setTimeout(r, 10)); assert.ok(fn()); };
+  p.streaming = true;
+  p.load({ title: "t", steps: s2.steps.slice(0, 1), check: null }, true);
+  await until(() => p.waiting);
+  assert.ok(!states.some((x) => x.done), "not finished while more is coming");
+  p.extend(s2);
+  await until(() => cap.textContent === "два");
+  p.endStream();
+  await until(() => states.some((x) => x.done));
+  assert.equal(states[states.length - 1].check.q, "вопрос?");
+});

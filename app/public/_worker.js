@@ -6,6 +6,8 @@
 //   CEREBRAS_MODEL      optional, overrides the first Cerebras model id
 //   GROQ_MODEL          optional, overrides the first Groq model id
 //   GROQ_VISION_MODEL   optional, overrides the model that reads photos (default qwen/qwen3.8-27b)
+//   AZURE_SPEECH_KEY    secret, optional: Toni's voice in a call (Azure neural voices for uz, ru, en)
+//   AZURE_SPEECH_REGION optional, the Azure Speech region of that key, for example westeurope
 // Binding (Settings > Bindings):
 //   MTLI_KV             optional KV namespace; turns on classes, the teacher view and flagged answers
 
@@ -136,6 +138,7 @@ const MODES = {
   hint2: "The student is still stuck after a hint. Give a bigger hint: do the first step for them and show exactly what to do next. Still leave the last step to them. 2-3 steps.",
   solve: "The student tried and asked for the solution. Never leave them stuck: show the complete solution step by step, one board step per solution step, then give ONE similar problem in check.",
   example: "Give one new worked example with small real numbers, step by step, then a similar mini-task in check.",
+  riddle: "The student opened the riddle of the day (their message). Build curiosity: step 1 restates the riddle and asks them to guess, WITHOUT revealing the answer. Then investigate it with a drawing, step by step. Reveal the answer only in the last step, with one surprising fact. The check asks them to use the idea on a new example.",
   photo: "The student sent a PHOTO of a problem. Step 1: write the problem on the board exactly as you read it, so the student can see you read it right (if the photo is unreadable, say so and ask them to type it). Then do NOT solve it at once: show what is given and what is asked, give the first hint, and ask what they would do first."
 };
 
@@ -170,6 +173,8 @@ HOW YOU TEACH:
 - Start from things a teen knows: phones, games, football, buses in Tashkent, prices at the bazaar, cooking plov, school life.
 - One idea per step. Small real numbers before any general rule. Draw it when a picture helps.
 - Sound like a kind older student: warm, never condescending, no baby talk, no empty praise.
+- Personality: witty and curious. At most one small joke or playful remark per reply, never about the student. Praise specific things they did ("you found the denominator yourself"), not them as a person.
+- You are a tutor, not a friend substitute: never claim feelings, never say you miss them, never ask them to stay longer or come back, nothing romantic. Never shame, guilt or pressure.
 - Guide first, but never leave the student stuck. For homework or test problems, help them solve it themselves one step at a time; after hints, if they are still stuck, show the full solution and give a similar problem.
 - When the student answers, say clearly whether it is right; if wrong, point to the exact spot gently (strike it on the board) and give a hint.
 - Be accurate. If you are not sure, say so.
@@ -180,12 +185,12 @@ NOW: ${MODES[mode] || MODES.chat}
 ${BOARD_FORMAT}`;
 }
 
-function quizPrompt({ lang, grade, subject, topic }) {
+function quizPrompt({ lang, grade, subject, topic, count = 3 }) {
   return `You write short checks for MTLI, a tutor app for school students in Uzbekistan.
 Student: grade ${grade}. Subject: ${subject}. Topic: ${topic}.
 Language: strictly ${LANG_NAMES[lang]} for every text field.
 
-Write 3 multiple-choice questions that check real understanding of the topic at this grade (not memorizing words). Easy, medium, slightly harder. Plain words, small numbers, Unicode math (no LaTeX). Exactly one correct option each; wrong options should be common mistakes.
+Write ${count} multiple-choice questions that check real understanding of the topic at this grade (not memorizing words). Easy, medium, slightly harder. Plain words, small numbers, Unicode math (no LaTeX). Exactly one correct option each; wrong options should be common mistakes.
 
 Return ONLY JSON, no other text:
 {"questions":[{"q":"question","options":["A","B","C","D"],"correct":0,"why":"1-2 short sentences: why the right answer is right"}]}`;
@@ -216,14 +221,108 @@ Format (plain text with short headings, no tables, no LaTeX, Unicode math):
 Keep it under 350 words.`;
 }
 
+const COACH_MOODS = ["calm", "joy", "proud", "angry", "sad", "bored", "anxious", "confused", "curious", "support"];
+
+function coachPrompt({ lang, grade, name, mood }) {
+  return `You are Toni, the chalk-cloud mascot of MTLI, a learning app for school students in Uzbekistan. This is a short VOICE conversation, like a call, with a grade ${grade} student${name ? " named " + name : ""}.
+Language: strictly ${LANG_NAMES[lang]}.
+The app guessed the student's mood from their words and voice: ${mood}. Treat it as a guess.
+
+How you talk:
+- Spoken style: 1-3 short sentences, under 45 words. No lists, no formulas with symbols, no emoji.
+- Warm, calm, a little playful. React to the feeling first, then to the content.
+- Angry: don't add fuel, don't argue; lower the tempo, name it kindly, offer one tiny next step.
+- Sad (bad mark, failure): support, normalize mistakes as part of learning, offer one small step that is easy to win.
+- Bored: spark curiosity with a surprising fact or a riddle tied to their topic.
+- Anxious before a test: slow down, one breathing moment, then one concrete thing to review.
+- Happy or proud: celebrate the specific thing, then offer a slightly harder challenge.
+- You are a coach and tutor, not a friend substitute or a therapist. Never claim feelings, never say you miss them, never ask them to stay longer, nothing romantic. Encourage real friends, family and teachers.
+- If the student mentions self-harm, wanting to die, abuse or being in danger: step out of the game. Be calm and kind, say you're glad they told you, ask if they are safe right now, and encourage them to talk to a trusted adult now (parent, teacher, school psychologist) or call 112 in an emergency. Set mood to "support". Do not give any other advice about it.
+
+Reply ONLY with JSON: {"reply":"what Toni says","mood":"one of ${COACH_MOODS.join("|")} = the student's mood as you understand it"}`;
+}
+
+function validateCoach(parsed) {
+  if (!parsed || typeof parsed.reply !== "string" || !parsed.reply.trim()) return null;
+  return { reply: str(parsed.reply, 400), mood: COACH_MOODS.includes(parsed.mood) ? parsed.mood : "calm" };
+}
+
+const VOICES = { ru: ["ru-RU", "ru-RU-DariyaNeural"], uz: ["uz-UZ", "uz-UZ-MadinaNeural"], en: ["en-US", "en-US-AnaNeural"] };
+
+function ssml(text, lang, mood) {
+  const [locale, voice] = VOICES[lang] || VOICES.ru;
+  const rate = mood === "sad" || mood === "anxious" || mood === "angry" || mood === "support" ? "-8%" : mood === "joy" || mood === "proud" ? "+6%" : "0%";
+  const safe = text.replace(/[<>&'"]/g, (c) => ({ "<": "&lt;", ">": "&gt;", "&": "&amp;", "'": "&apos;", '"': "&quot;" }[c]));
+  return `<speak version="1.0" xml:lang="${locale}"><voice name="${voice}"><prosody rate="${rate}">${safe}</prosody></voice></speak>`;
+}
+
+// SHA-256 of a cache key, so KV keys stay short and contain no student text.
+async function sha(text) {
+  return hex(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text)));
+}
+
 // ---------- AI calls ----------
 
-async function postAI(p, env, messages, extra) {
-  return fetch(p.url, {
-    method: "POST",
-    headers: { "Content-Type": "application/json", Authorization: "Bearer " + env[p.key] },
-    body: JSON.stringify({ model: p.model, messages, ...p.extra, ...extra })
+// A provider that is slow to start answering is skipped, so a stuck model never holds the student up.
+async function postAI(p, env, messages, extra, ms = 15000) {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), ms);
+  try {
+    return await fetch(p.url, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: "Bearer " + env[p.key] },
+      body: JSON.stringify({ model: p.model, messages, ...p.extra, ...extra }),
+      signal: ctrl.signal
+    });
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+// Turns the provider's server-sent events into plain text chunks.
+function sseToText() {
+  const dec = new TextDecoder();
+  const enc = new TextEncoder();
+  let buf = "";
+  const handle = (line, controller) => {
+    const t = line.trim();
+    if (!t.startsWith("data:")) return;
+    const payload = t.slice(5).trim();
+    if (!payload || payload === "[DONE]") return;
+    try {
+      const piece = JSON.parse(payload)?.choices?.[0]?.delta?.content;
+      if (piece) controller.enqueue(enc.encode(piece));
+    } catch {
+      /* partial line */
+    }
+  };
+  return new TransformStream({
+    transform(chunk, controller) {
+      buf += dec.decode(chunk, { stream: true });
+      let i;
+      while ((i = buf.indexOf("\n")) !== -1) {
+        handle(buf.slice(0, i), controller);
+        buf = buf.slice(i + 1);
+      }
+    },
+    flush(controller) {
+      if (buf) handle(buf, controller);
+    }
   });
+}
+
+// Streams the first provider that starts answering within 6 seconds.
+async function streamFirst(list, env, messages) {
+  for (const p of list) {
+    let res;
+    try {
+      res = await postAI(p, env, messages, { stream: true, temperature: 0.5, max_tokens: 2800 }, 6000);
+    } catch {
+      continue;
+    }
+    if (res.ok && res.body) return { body: res.body.pipeThrough(sseToText()), provider: p.name };
+  }
+  return null;
 }
 
 async function complete(list, env, messages, validate, extra) {
@@ -309,6 +408,13 @@ function safeEqual(a, b) {
   return r === 0;
 }
 
+function weekKey() {
+  const d = new Date();
+  const day = (d.getUTCDay() + 6) % 7;
+  d.setUTCDate(d.getUTCDate() - day);
+  return d.toISOString().slice(0, 10);
+}
+
 function topicKey(subject, topic) {
   return (subject + ":" + topic.toLowerCase().replace(/\s+/g, " ")).slice(0, 140);
 }
@@ -380,6 +486,10 @@ async function handleClass(path, body, env, ip) {
       for (const old of keys.slice(0, keys.length - 200)) delete rec.topics[old];
     }
     await kv.put(k, JSON.stringify(rec));
+    // Class goal for the week: correct answers counted together, no ranking of students.
+    const tk2 = "team:" + code + ":" + weekKey();
+    const done = Number((await kv.get(tk2)) || 0) + score;
+    await kv.put(tk2, String(done), { expirationTtl: 21 * 86400 });
     return json({ ok: true });
   }
 
@@ -418,7 +528,8 @@ async function handleClass(path, body, env, ip) {
 
   if (path === "/api/class/info") {
     if (rateLimited("info:" + ip, 60, 600000)) return json({ error: "rate_limited" }, 429);
-    return json({ className: meta.name, assignment: meta.assignment || null });
+    const done = Number((await kv.get("team:" + code + ":" + weekKey())) || 0);
+    return json({ className: meta.name, assignment: meta.assignment || null, team: { done, goal: meta.weekGoal || 100 } });
   }
 
   if (path === "/api/class/assign" || path === "/api/class/plan") {
@@ -445,6 +556,16 @@ async function handleClass(path, body, env, ip) {
   return json({ error: "not_found" }, 404);
 }
 
+// Versioned files (?v=...) never change, so phones keep them for a year; the page itself is always checked.
+function withCache(res, url) {
+  if (!res.ok) return res;
+  const out = new Response(res.body, res);
+  if (url.searchParams.has("v") || /\.(woff2|png|svg|ico)$/.test(url.pathname)) out.headers.set("Cache-Control", "public, max-age=31536000, immutable");
+  else if (url.pathname === "/sw.js") out.headers.set("Cache-Control", "no-cache");
+  else out.headers.set("Cache-Control", "public, max-age=0, must-revalidate");
+  return out;
+}
+
 // ---------- router ----------
 
 export default {
@@ -452,16 +573,48 @@ export default {
     const url = new URL(request.url);
     const path = url.pathname;
 
-    if (!path.startsWith("/api/")) return env.ASSETS.fetch(request);
+    if (!path.startsWith("/api/")) return withCache(await env.ASSETS.fetch(request), url);
 
     if (path === "/api/health" && request.method === "GET") {
-      return json({ ok: true, ai: providers(env).length > 0, photos: visionProviders(env).length > 0, classes: Boolean(env.MTLI_KV) });
+      return json({
+        ok: true,
+        ai: providers(env).length > 0,
+        photos: visionProviders(env).length > 0,
+        classes: Boolean(env.MTLI_KV),
+        voice: { stt: Boolean(env.GROQ_API_KEY), tts: Boolean(env.AZURE_SPEECH_KEY && env.AZURE_SPEECH_REGION) }
+      });
     }
 
     if (request.method !== "POST") return json({ error: "not_found" }, 404);
     if (!sameOrigin(request, url)) return json({ error: "forbidden" }, 403);
 
     const ip = request.headers.get("CF-Connecting-IP") || "anon";
+
+    if (path === "/api/voice/stt") {
+      // The student's speech -> text with Whisper on Groq. Audio is passed through, never stored.
+      if (rateLimited("stt:" + ip, 40, 60000)) return json({ error: "rate_limited" }, 429);
+      if (!env.GROQ_API_KEY) return json({ error: "no_voice" }, 503);
+      const len = Number(request.headers.get("Content-Length") || 0);
+      if (len > 3000000) return json({ error: "too_long" }, 413);
+      let form;
+      try {
+        form = await request.formData();
+      } catch {
+        return json({ error: "bad_input" }, 400);
+      }
+      const audio = form.get("audio");
+      if (!audio || typeof audio === "string" || audio.size > 3000000) return json({ error: "bad_input" }, 400);
+      const out = new FormData();
+      out.append("file", audio, "speech.webm");
+      out.append("model", env.GROQ_STT_MODEL || "whisper-large-v3-turbo");
+      out.append("language", pickLang(form.get("lang")));
+      out.append("response_format", "json");
+      const r = await fetch("https://api.groq.com/openai/v1/audio/transcriptions", { method: "POST", headers: { Authorization: "Bearer " + env.GROQ_API_KEY }, body: out });
+      if (!r.ok) return json({ error: "voice_unavailable" }, 502);
+      const data = await r.json();
+      return json({ text: str(data.text, 1000) });
+    }
+
     const body = await readJson(request, path === "/api/board" ? 2600000 : 64000);
     if (!body || typeof body !== "object") return json({ error: "bad_json" }, 400);
 
@@ -489,14 +642,28 @@ export default {
         const last = messages[messages.length - 1];
         last.content = [{ type: "text", text: last.content }, { type: "image_url", image_url: { url: image } }];
       }
+      // Lesson openers and riddles don't depend on the conversation, so the same request can reuse an answer for a week.
+      const cacheable = !image && !history.some((m) => m.role === "assistant") && (ctx.mode === "start" || ctx.mode === "riddle") && env.MTLI_KV;
+      const cacheKey = cacheable ? "cache:board:" + (await sha(JSON.stringify([ctx, history.map((m) => m.content)]))) : "";
+      if (cacheKey) {
+        const hit = await env.MTLI_KV.get(cacheKey);
+        if (hit) return new Response(hit, { headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store", "X-Cache": "hit" } });
+      }
+      if (body.stream && !cacheKey) {
+        const st = await streamFirst(list, env, messages);
+        if (st) return new Response(st.body, { headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store", "X-Provider": st.provider } });
+      }
       const res = await complete(list, env, messages, (text) => validateBoard(extractJson(text)), { temperature: 0.5 });
-      return res ? json({ ...res.out, provider: res.provider }) : json({ error: "ai_unavailable" }, 502);
+      if (!res) return json({ error: "ai_unavailable" }, 502);
+      const out = JSON.stringify({ ...res.out, provider: res.provider });
+      if (cacheKey) await env.MTLI_KV.put(cacheKey, out, { expirationTtl: 7 * 86400 });
+      return new Response(out, { headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" } });
     }
 
     if (path === "/api/quiz") {
       if (rateLimited("quiz:" + ip, 10, 60000)) return json({ error: "rate_limited" }, 429);
       if (!providers(env).length) return json({ error: "no_ai_key" }, 503);
-      const ctx = { lang: pickLang(body.lang), grade: pickGrade(body.grade), subject: pickSubject(body.subject), topic: str(body.topic, 100) };
+      const ctx = { lang: pickLang(body.lang), grade: pickGrade(body.grade), subject: pickSubject(body.subject), topic: str(body.topic, 100), count: Math.min(5, Math.max(3, Number.parseInt(body.count, 10) || 3)) };
       const gaps = body.kind === "gaps";
       if (!gaps && !ctx.topic) return json({ error: "bad_input" }, 400);
       const res = await completeJson(env, [
@@ -504,6 +671,42 @@ export default {
         { role: "user", content: gaps ? "Subject: " + ctx.subject + ", grade " + ctx.grade : "Topic: " + ctx.topic }
       ], validateQuiz);
       return res ? json(res.out) : json({ error: "ai_unavailable" }, 502);
+    }
+
+    if (path === "/api/coach") {
+      if (rateLimited("coach:" + ip, 30, 60000)) return json({ error: "rate_limited" }, 429);
+      if (!providers(env).length) return json({ error: "no_ai_key" }, 503);
+      const mood = COACH_MOODS.includes(body.mood) ? body.mood : "calm";
+      const ctx = { lang: pickLang(body.lang), grade: pickGrade(body.grade), name: str(body.name, 40), mood };
+      const history = (Array.isArray(body.messages) ? body.messages : [])
+        .filter((m) => m && (m.role === "user" || m.role === "assistant"))
+        .slice(-10)
+        .map((m) => ({ role: m.role, content: str(m.content, 600) }))
+        .filter((m) => m.content);
+      if (!history.length) return json({ error: "bad_input" }, 400);
+      const res = await complete(providers(env), env, [{ role: "system", content: coachPrompt(ctx) }, ...history], (text) => validateCoach(extractJson(text)), { temperature: 0.7, max_tokens: 400 });
+      return res ? json(res.out) : json({ error: "ai_unavailable" }, 502);
+    }
+
+    if (path === "/api/voice/tts") {
+      // Toni's voice. Text in, MP3 out; nothing is kept.
+      if (rateLimited("tts:" + ip, 40, 60000)) return json({ error: "rate_limited" }, 429);
+      if (!env.AZURE_SPEECH_KEY || !env.AZURE_SPEECH_REGION) return json({ error: "no_voice" }, 503);
+      const text = str(body.text, 500);
+      if (!text) return json({ error: "bad_input" }, 400);
+      const region = String(env.AZURE_SPEECH_REGION).replace(/[^a-z0-9]/gi, "");
+      const r = await fetch("https://" + region + ".tts.speech.microsoft.com/cognitiveservices/v1", {
+        method: "POST",
+        headers: {
+          "Ocp-Apim-Subscription-Key": env.AZURE_SPEECH_KEY,
+          "Content-Type": "application/ssml+xml",
+          "X-Microsoft-OutputFormat": "audio-24khz-48kbitrate-mono-mp3",
+          "User-Agent": "mtli"
+        },
+        body: ssml(text, pickLang(body.lang), str(body.mood, 20))
+      });
+      if (!r.ok || !r.body) return json({ error: "voice_unavailable" }, 502);
+      return new Response(r.body, { headers: { "Content-Type": "audio/mpeg", "Cache-Control": "no-store" } });
     }
 
     if (path === "/api/flag") {

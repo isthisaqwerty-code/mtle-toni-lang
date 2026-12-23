@@ -136,6 +136,39 @@
     }
   }
 
+  // Reads the steps that are already complete in a half-written answer: {"title":..,"steps":[{..},{..},{.. <- cut here
+  function partial(text) {
+    const src = String(text || "");
+    const tm = /"title"\s*:\s*"((?:[^"\\]|\\.)*)"/.exec(src);
+    let title = "";
+    if (tm) try { title = JSON.parse('"' + tm[1] + '"'); } catch (e) { title = tm[1]; }
+    const steps = [];
+    const at = src.search(/"steps"\s*:\s*\[/);
+    if (at < 0) return { title, steps };
+    let i = src.indexOf("[", at) + 1;
+    let depth = 0, start = -1, inStr = false, esc = false;
+    for (; i < src.length; i++) {
+      const c = src[i];
+      if (inStr) {
+        if (esc) esc = false;
+        else if (c === "\\") esc = true;
+        else if (c === '"') inStr = false;
+        continue;
+      }
+      if (c === '"') inStr = true;
+      else if (c === "{") { if (depth === 0) start = i; depth++; }
+      else if (c === "}") {
+        depth--;
+        if (depth === 0 && start >= 0) {
+          const obj = extractJson(src.slice(start, i + 1));
+          if (obj) steps.push(obj);
+          start = -1;
+        }
+      } else if (c === "]" && depth === 0) break;
+    }
+    return { title, steps };
+  }
+
   function normalize(input) {
     let raw = input;
     if (typeof raw === "string") raw = extractJson(raw) || textToScript(raw);
@@ -409,9 +442,34 @@
     }
 
     finish() {
+      if (this.streaming) {
+        // Reached the last step that has arrived: wait for the next one instead of stopping.
+        this.waiting = this.playing;
+        this.onState(this.state());
+        return;
+      }
       this.playing = false;
       this.done = true;
       this.onState(this.state());
+    }
+
+    // A longer version of the same script arrived (streaming). Steps already drawn stay as they are.
+    extend(script) {
+      if (!this.script) return this.load(script, true);
+      const had = this.count;
+      this.script = script;
+      if (this.waiting && script.steps.length > had) {
+        this.waiting = false;
+        this.go(had, true);
+      } else this.onState(this.state());
+    }
+
+    endStream() {
+      this.streaming = false;
+      if (this.waiting) {
+        this.waiting = false;
+        this.finish();
+      } else this.onState(this.state());
     }
 
     redraw() {
@@ -422,7 +480,7 @@
     }
 
     state() {
-      return { k: this.k, count: this.count, playing: this.playing, done: Boolean(this.done), check: this.script && this.script.check };
+      return { k: this.k, count: this.count, playing: this.playing, done: Boolean(this.done), check: this.script && this.script.check, streaming: Boolean(this.streaming) };
     }
 
     resetBoard() {
@@ -686,5 +744,5 @@
     return board && board.scrollHeight > board.clientHeight + 8 && typeof Element !== "undefined" && Element.prototype.scrollIntoView;
   }
 
-  window.MTLI_BOARD = { normalize, textToScript, scriptToText, compile, sanitizeSvg, extractJson, Player, COLORS, setSpeed: (k) => { SPEED = k; } };
+  window.MTLI_BOARD = { normalize, partial, textToScript, scriptToText, compile, sanitizeSvg, extractJson, Player, COLORS, setSpeed: (k) => { SPEED = k; } };
 })();
