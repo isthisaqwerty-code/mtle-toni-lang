@@ -4,9 +4,16 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>MultiToneLangEdu (MTLE) — Живой ИИ-репетитор Toni Lang</title>
+  <meta name="description" content="Toni Lang — ИИ-репетитор для школьников: объясняет любую тему простыми словами, рисует на доске и проверяет понимание. Русский, O‘zbek, English." />
+  <meta name="theme-color" content="#2563eb" />
+  <meta name="color-scheme" content="light dark" />
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content="MTLE — ИИ-репетитор Toni Lang" />
+  <meta property="og:description" content="Объясняет любую школьную тему простыми словами, рисует на доске и проверяет понимание. RU / UZ / EN." />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%232563eb'/%3E%3Ctext x='32' y='42' font-family='Arial' font-size='28' font-weight='800' text-anchor='middle' fill='white'%3EML%3C/text%3E%3C/svg%3E" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet" />
   <style>
     :root {
       --bg: #f8fafc;
@@ -839,6 +846,59 @@
       }
       .nav-links { display: none; }
     }
+
+    /* Accessibility: visible keyboard focus */
+    :focus-visible { outline: 3px solid var(--blue); outline-offset: 2px; border-radius: 8px; }
+    .lang-btn:focus-visible, .step-btn:focus-visible, .subj-chip:focus-visible { outline-offset: 1px; }
+
+    /* Teen-level lesson extras */
+    .check-card {
+      margin-top: 14px;
+      padding: 12px 14px;
+      border-radius: 14px;
+      border: 1px dashed var(--blue);
+      background: var(--blue-soft);
+      font-size: 0.9rem;
+    }
+    .check-card .check-q { font-weight: 700; color: var(--ink); }
+    .check-card .hint-btn {
+      margin-top: 8px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--blue);
+      font-weight: 600;
+      font-size: 0.8rem;
+      padding: 5px 12px;
+      border-radius: 999px;
+      cursor: pointer;
+    }
+    .check-card .hint-text { margin-top: 8px; color: var(--ink-muted); }
+    .level-row { display: flex; flex-wrap: wrap; gap: 8px; }
+    .step-btn.soft { color: var(--blue); border-color: var(--blue); background: var(--blue-soft); }
+    .toni-caption { line-height: 1.6; }
+
+    /* Phones */
+    @media (max-width: 600px) {
+      .container { padding: 0 16px; }
+      section { padding: 52px 0; }
+      .nav { height: 60px; gap: 8px; }
+      .brand > span:last-child { display: none; }
+      .nav-controls { gap: 6px; }
+      .nav-controls > .btn { display: none; }
+      .lang-btn { padding: 6px 8px; }
+      .hero-actions { flex-direction: column; align-items: stretch; }
+      .hero-actions .btn { width: 100%; }
+      .hero-stats { gap: 14px; }
+      .parallax-glyph { display: none; }
+      .studio-head { padding: 16px; }
+      .studio-input { min-width: 0; width: 100%; flex-basis: 100%; }
+      .studio-form .btn { width: 100%; }
+      .studio-controls { padding: 12px 16px; flex-direction: column; align-items: stretch; }
+      .step-nav { justify-content: space-between; flex-wrap: wrap; }
+      .level-row .step-btn { flex: 1 1 100%; }
+      #liveStudioCanvas { padding: 16px !important; }
+      .board-tabs { flex-wrap: wrap; }
+    }
   </style>
 </head>
 <body>
@@ -857,11 +917,11 @@
       </nav>
       <div class="nav-controls">
         <div class="lang-group">
-          <button class="lang-btn active" onclick="setLang('ru')">RU</button>
-          <button class="lang-btn" onclick="setLang('uz')">UZ</button>
-          <button class="lang-btn" onclick="setLang('en')">EN</button>
+          <button class="lang-btn active" onclick="setLang('ru')" aria-label="Русский" aria-pressed="true">RU</button>
+          <button class="lang-btn" onclick="setLang('uz')" aria-label="O‘zbekcha" aria-pressed="false">UZ</button>
+          <button class="lang-btn" onclick="setLang('en')" aria-label="English" aria-pressed="false">EN</button>
         </div>
-        <button class="icon-btn" id="themeBtn" onclick="toggleTheme()" title="Theme">🌙</button>
+        <button class="icon-btn" id="themeBtn" onclick="toggleTheme()" title="Theme" aria-label="Светлая / тёмная тема">🌙</button>
         <a class="btn btn-primary" href="#live-demo" data-i18n="nav_cta">Открыть урок</a>
       </div>
     </div>
@@ -911,7 +971,7 @@
               <button class="board-tab" onclick="showDemo('geo3d', this)" data-i18n="tab_3d">3D Стереометрия</button>
               <button class="board-tab" onclick="showDemo('photo', this)" data-i18n="tab_photo">Фото задачи</button>
             </div>
-            <span style="font-family:'JetBrains Mono',monospace;font-size:0.75rem;color:var(--ink-muted)">#1 · Live SSE</span>
+            <span style="font-family:'JetBrains Mono',monospace;font-size:0.75rem;color:var(--ink-muted)" data-i18n="board_tag">Пример урока</span>
           </div>
           <div class="board-canvas" id="demoCanvas"></div>
         </div>
@@ -926,23 +986,23 @@
           <div class="story-callouts">
             <div class="story-callout active" data-chapter="0">
               <div class="story-step-tag">01 / 04 · VISION OCR</div>
-              <h3>Сфотографируй любую задачу</h3>
-              <p>Световой сканер мгновенно считывает формулу или чертёж с тетради и фиксирует ключевые вершины.</p>
+              <h3 data-i18n="st1_t">Сфотографируй любую задачу</h3>
+              <p data-i18n="st1_p">Световой сканер мгновенно считывает формулу или чертёж с тетради и фиксирует ключевые вершины.</p>
             </div>
             <div class="story-callout" data-chapter="1">
               <div class="story-step-tag">02 / 04 · 2D EUCLIDEAN ENGINE</div>
-              <h3>Увидь живую логику на доске</h3>
-              <p>Высота (90°), биссектриса и медиана прорисовываются линия за линией синхронно с объяснением.</p>
+              <h3 data-i18n="st2_t">Увидь живую логику на доске</h3>
+              <p data-i18n="st2_p">Высота (90°), биссектриса и медиана прорисовываются линия за линией синхронно с объяснением.</p>
             </div>
             <div class="story-callout" data-chapter="2">
               <div class="story-step-tag">03 / 04 · 3D STEREOMETRY</div>
-              <h3>Исследуй объём в 3D</h3>
-              <p>Плоский чертёж плавно вытягивается в 3D-призму с полупрозрачными гранями и пунктиром скрытых рёбер.</p>
+              <h3 data-i18n="st3_t">Исследуй объём в 3D</h3>
+              <p data-i18n="st3_p">Плоский чертёж плавно вытягивается в 3D-призму с полупрозрачными гранями и пунктиром скрытых рёбер.</p>
             </div>
             <div class="story-callout" data-chapter="3">
               <div class="story-step-tag">04 / 04 · TONI LANG NEURAL VOICE</div>
-              <h3>Услышь объяснение Марка Робера</h3>
-              <p>Живой мужской голос Toni Lang синхронизирован с каждым штрихом на доске — на RU, UZ и EN.</p>
+              <h3 data-i18n="st4_t">Услышь объяснение Марка Робера</h3>
+              <p data-i18n="st4_p">Живой мужской голос Toni Lang синхронизирован с каждым штрихом на доске — на RU, UZ и EN.</p>
             </div>
           </div>
 
@@ -952,7 +1012,7 @@
               <div class="story-bar-track"><div class="story-bar-fill" id="storyBarFill"></div></div>
               <span id="storyPct">0%</span>
             </div>
-            <div class="story-dots" style="opacity:0.85;">↕ Прокручивайте страницу</div>
+            <div class="story-dots" style="opacity:0.85;" data-i18n="story_hint">↕ Прокручивайте страницу</div>
           </div>
         </div>
       </div>
@@ -961,18 +1021,18 @@
     <section id="live-demo" style="padding-top: 48px;">
       <div class="container">
         <div class="section-head" style="margin-bottom: 24px;">
-          <div class="eyebrow">Live AI Whiteboard · Все школьные предметы</div>
-          <h2>Попробуйте живой урок Toni Lang прямо сейчас</h2>
-          <p class="section-sub">
-            Выберите любой предмет или введите свою тему — Toni Lang в реальном времени сгенерирует пошаговый урок на доске с формулами, SVG-схемами, озвучкой и мини-квизом.
+          <div class="eyebrow" data-i18n="demo_eye">Живой урок · Все школьные предметы</div>
+          <h2 data-i18n="demo_title">Попробуйте живой урок Toni Lang прямо сейчас</h2>
+          <p class="section-sub" data-i18n="demo_sub">
+            Выберите предмет или напишите свою тему. Toni Lang объяснит её простыми словами, как старший друг: с примером из жизни, схемой на доске, озвучкой и проверкой понимания.
           </p>
         </div>
 
         <div class="studio-wrap">
           <div class="studio-head">
             <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;">
-              <div style="font-weight:700;font-size:0.9rem;">Выберите предмет:</div>
-              <span class="security-pill">🔒 Cerebras AI · Server-Side Secret Proxy</span>
+              <div style="font-weight:700;font-size:0.9rem;" data-i18n="demo_pick">Выберите предмет:</div>
+              <span class="security-pill" data-i18n="demo_free">✓ Бесплатно · без регистрации</span>
             </div>
             <div class="subject-chips" id="subjectChips"></div>
             <form class="studio-form" onsubmit="startLiveDemo(event)">
@@ -980,14 +1040,16 @@
                 id="liveTopicInput"
                 class="studio-input"
                 type="text"
-                placeholder="Введите любую тему или задачу (RU / UZ / EN)..."
+                maxlength="320"
+                aria-label="Тема урока"
+                placeholder="Введите любую тему или вопрос…"
                 value="Почему производная (3x+1)² равна 6(3x+1)?"
               />
               <button type="submit" id="liveRunBtn" class="btn btn-primary">Запустить урок →</button>
             </form>
           </div>
 
-          <div class="board-canvas" id="liveStudioCanvas" style="min-height: 350px;"></div>
+          <div class="board-canvas" id="liveStudioCanvas" style="min-height: 350px;" aria-live="polite"></div>
 
           <div class="studio-controls">
             <div class="step-nav">
@@ -995,8 +1057,12 @@
               <span id="stepCounter" style="font-family:'JetBrains Mono',monospace;font-size:0.84rem;font-weight:700;min-width:86px;text-align:center;">Шаг 1 / 1</span>
               <button type="button" class="step-btn primary" id="nextStepBtn" onclick="moveLiveStep(1)" disabled>Дальше ›</button>
             </div>
+            <div class="level-row">
+              <button type="button" class="step-btn soft" id="simplerBtn" onclick="requestLevel('simpler')" disabled>🤔 Не понял — объясни проще</button>
+              <button type="button" class="step-btn" id="deeperBtn" onclick="requestLevel('deeper')" disabled>🚀 Понял — глубже</button>
+            </div>
             <div class="step-nav">
-              <button type="button" class="step-btn" id="voiceToggleBtn" onclick="toggleLiveVoice()">🔊 Озвучка: Вкл</button>
+              <button type="button" class="step-btn" id="voiceToggleBtn" onclick="toggleLiveVoice()">🔊 Озвучка: вкл</button>
               <button type="button" class="step-btn" id="replayVoiceBtn" onclick="speakCurrentStep()">▶ Озвучить шаг</button>
             </div>
           </div>
@@ -1068,7 +1134,7 @@
           <div class="compare-box good">
             <h3 style="color:var(--blue)" data-i18n="cmp_new_t">MultiToneLangEdu (MTLE) + Toni Lang</h3>
             <ul class="compare-list">
-              <li>✅ <span data-i18n="cmp_n1">Потоковый SSE-урок: формулы KaTeX и чертежи появляются синхронно с голосом.</span></li>
+              <li>✅ <span data-i18n="cmp_n1">Урок идёт вживую: формулы и чертежи появляются синхронно с голосом.</span></li>
               <li>✅ <span data-i18n="cmp_n2">Живой сторителлинг Марка Робера на русском, узбекском (латиница) и английском.</span></li>
               <li>✅ <span data-i18n="cmp_n3">Точный 2D/3D Евклидов движок + нативный SVG + веб-поиск DDGS без галлюцинаций.</span></li>
               <li>✅ <span data-i18n="cmp_n4">Готовая B2C + B2B экосистема: 4 роли, экспорт PDF-конспекта и единый кэш R2.</span></li>
@@ -1088,7 +1154,7 @@
         <div class="portals-grid">
           <div class="portal-card">
             <div>
-              <span class="port-tag">:5173 · B2C / School</span>
+              <span class="port-tag" data-i18n="pt1">:5173 · B2C / School</span>
               <h3 style="margin:12px 0 8px" data-i18n="p1_t">Ученик</h3>
               <p style="font-size:0.88rem;color:var(--ink-muted)" data-i18n="p1_p">Интерактивная доска Toni Lang, загрузка фото задач, голос, микрофон, квизы и PDF-конспект.</p>
             </div>
@@ -1096,7 +1162,7 @@
           </div>
           <div class="portal-card">
             <div>
-              <span class="port-tag">:5174 · B2B</span>
+              <span class="port-tag" data-i18n="pt2">:5174 · B2B</span>
               <h3 style="margin:12px 0 8px" data-i18n="p2_t">Учитель</h3>
               <p style="font-size:0.88rem;color:var(--ink-muted)" data-i18n="p2_p">Управление классом, журналы, домашние задания и аналитика пробелов по темам.</p>
             </div>
@@ -1104,7 +1170,7 @@
           </div>
           <div class="portal-card">
             <div>
-              <span class="port-tag">:5175 · B2B Executive</span>
+              <span class="port-tag" data-i18n="pt3">:5175 · B2B Executive</span>
               <h3 style="margin:12px 0 8px" data-i18n="p3_t">Директор</h3>
               <p style="font-size:0.88rem;color:var(--ink-muted)" data-i18n="p3_p">Сводный KPI-дашборд школы, успеваемость параллелей, нагрузка и пилотные заявки.</p>
             </div>
@@ -1112,7 +1178,7 @@
           </div>
           <div class="portal-card">
             <div>
-              <span class="port-tag">:5176 · Family</span>
+              <span class="port-tag" data-i18n="pt4">:5176 · Family</span>
               <h3 style="margin:12px 0 8px" data-i18n="p4_t">Родитель</h3>
               <p style="font-size:0.88rem;color:var(--ink-muted)" data-i18n="p4_p">Прогресс ребёнка, пройденные уроки, оценки и рекомендации без лишнего шума.</p>
             </div>
@@ -1195,7 +1261,7 @@
         cmp_o3: 'Геометрия и графики либо отсутствуют, либо ломаются в координатах.',
         cmp_o4: 'Нет контроля усвоения, кабинетов учителя, директора и родителя.',
         cmp_new_t: 'MultiToneLangEdu (MTLE) + Toni Lang',
-        cmp_n1: 'Потоковый SSE-урок: формулы KaTeX и чертежи появляются синхронно с голосом.',
+        cmp_n1: 'Урок идёт вживую: формулы и чертежи появляются синхронно с голосом.',
         cmp_n2: 'Живой сторителлинг Марка Робера на русском, узбекском (латиница) и английском.',
         cmp_n3: 'Точный 2D/3D Евклидов движок + нативный SVG + веб-поиск DDGS без галлюцинаций.',
         cmp_n4: 'Готовая B2C + B2B экосистема: 4 роли, экспорт PDF-конспекта и единый кэш R2.',
@@ -1215,7 +1281,26 @@
         t2: 'Ускорение повторных уроков и аудио с 10.9 с до 0.55 с с нулевым расходом токенов.',
         t3: 'Fish Audio S3 Pro + Edge Neural TTS + Whisper Turbo STT с блокировкой единого тембра.',
         t4: 'Антибот-защита, KaTeX LRU-кэш, Wi-Fi LAN доступ и готовность к Go-бэкенду на 500+ учеников.',
-        footer_right: 'B2C & B2B EdTech Platform · RU / UZ / EN'
+        footer_right: 'B2C & B2B EdTech Platform · RU / UZ / EN',
+        board_tag: 'Пример урока',
+        st1_t: 'Сфотографируй любую задачу',
+        st1_p: 'Световой сканер мгновенно считывает формулу или чертёж с тетради и фиксирует ключевые вершины.',
+        st2_t: 'Увидь живую логику на доске',
+        st2_p: 'Высота (90°), биссектриса и медиана прорисовываются линия за линией синхронно с объяснением.',
+        st3_t: 'Исследуй объём в 3D',
+        st3_p: 'Плоский чертёж плавно вытягивается в 3D-призму с полупрозрачными гранями и пунктиром скрытых рёбер.',
+        st4_t: 'Услышь объяснение Марка Робера',
+        st4_p: 'Живой мужской голос Toni Lang синхронизирован с каждым штрихом на доске — на RU, UZ и EN.',
+        story_hint: '↕ Прокручивайте страницу',
+        demo_eye: 'Живой урок · Все школьные предметы',
+        demo_title: 'Попробуйте живой урок Toni Lang прямо сейчас',
+        demo_sub: 'Выберите предмет или напишите свою тему. Toni Lang объяснит её простыми словами, как старший друг: с примером из жизни, схемой на доске, озвучкой и проверкой понимания.',
+        demo_pick: 'Выберите предмет:',
+        demo_free: '✓ Бесплатно · без регистрации',
+        pt1: 'Ученик · дома и в школе',
+        pt2: 'Для учителя',
+        pt3: 'Для руководства школы',
+        pt4: 'Для семьи'
       },
       uz: {
         nav_features: 'Imkoniyatlar',
@@ -1257,7 +1342,7 @@
         cmp_o3: 'Geometriya chizmalari yo‘q yoki koordinatalari buzilib ketadi.',
         cmp_o4: 'O‘qituvchi, direktor va ota-ona nazorat kabinetlari yo‘q.',
         cmp_new_t: 'MultiToneLangEdu (MTLE) + Toni Lang',
-        cmp_n1: 'Jonli SSE oqimi: KaTeX formulalari va chizmalar ovoz bilan birga paydo bo‘ladi.',
+        cmp_n1: 'Dars jonli o‘tadi: formulalar va chizmalar ovoz bilan birga paydo bo‘ladi.',
         cmp_n2: 'O‘zbek (lotin), rus va ingliz tillarida Mark Rober uslubidagi sodda nutq.',
         cmp_n3: 'Aniq 2D/3D Evklid dvigateli + nativ SVG + DDGS internet qidiruvi.',
         cmp_n4: 'Tayyor B2C + B2B ekotizim: 4 ta rol, PDF konspekt va umumiy R2 kesh.',
@@ -1277,7 +1362,26 @@
         t2: 'Takroriy dars va audio 10.9 soniyadan 0.55 soniyagacha tezlashadi (0 token sarfi).',
         t3: 'Fish Audio S3 Pro + Edge Neural TTS + Whisper Turbo STT.',
         t4: 'Anti-bot himoya, KaTeX LRU kesh, Wi-Fi LAN kirish va 500+ o‘quvchi uchun Go-server tayyorligi.',
-        footer_right: 'B2C & B2B EdTech Platforma · UZ / RU / EN'
+        footer_right: 'B2C & B2B EdTech Platforma · UZ / RU / EN',
+        board_tag: 'Dars namunasi',
+        st1_t: 'Istalgan masalani suratga ol',
+        st1_p: 'Skaner daftardagi formula yoki chizmani bir zumda o‘qiydi va asosiy nuqtalarni belgilaydi.',
+        st2_t: 'Mantiqni doskada jonli ko‘r',
+        st2_p: 'Balandlik (90°), bissektrisa va mediana tushuntirish bilan birga chiziqma-chiziq chiziladi.',
+        st3_t: 'Hajmni 3D da o‘rgan',
+        st3_p: 'Tekis chizma yarim shaffof yoqlar va yashirin qirralar bilan 3D prizmaga aylanadi.',
+        st4_t: 'Mark Rober uslubidagi tushuntirishni eshit',
+        st4_p: 'Toni Lang ovozi doskadagi har bir chiziq bilan sinxron — RU, UZ va EN tillarida.',
+        story_hint: '↕ Sahifani pastga aylantiring',
+        demo_eye: 'Jonli dars · Barcha maktab fanlari',
+        demo_title: 'Toni Lang jonli darsini hozir sinab ko‘ring',
+        demo_sub: 'Fanni tanlang yoki o‘z mavzuingizni yozing. Toni Lang uni katta do‘stdek oddiy so‘zlar bilan tushuntiradi: hayotiy misol, doskadagi chizma, ovoz va tushunganingizni tekshirish bilan.',
+        demo_pick: 'Fanni tanlang:',
+        demo_free: '✓ Bepul · ro‘yxatdan o‘tmasdan',
+        pt1: 'O‘quvchi · uyda va maktabda',
+        pt2: 'O‘qituvchi uchun',
+        pt3: 'Maktab rahbariyati uchun',
+        pt4: 'Oila uchun'
       },
       en: {
         nav_features: 'Features',
@@ -1319,7 +1423,7 @@
         cmp_o3: 'Geometry diagrams are missing or visually broken.',
         cmp_o4: 'No teacher, director, or parent portals for schools.',
         cmp_new_t: 'MultiToneLangEdu (MTLE) + Toni Lang',
-        cmp_n1: 'Live SSE streaming: KaTeX equations and diagrams animate in lockstep with voice.',
+        cmp_n1: 'The lesson unfolds live: formulas and drawings appear in sync with the voice.',
         cmp_n2: 'Warm Mark Rober explanations in English, Russian, and Latin Uzbek.',
         cmp_n3: 'Exact 2D/3D Euclidean engine + native SVG + live DDGS web grounding.',
         cmp_n4: 'Full B2C + B2B suite: 4 role portals, PDF notes export, and shared R2 cache.',
@@ -1339,7 +1443,26 @@
         t2: 'Accelerates repeat lessons & TTS from 10.9s to 0.55s at zero LLM token cost.',
         t3: 'Fish Audio S3 Pro + Edge Neural TTS + Whisper Turbo STT with locked timbre.',
         t4: 'Anti-bot protection, KaTeX LRU cache, Wi-Fi LAN access, and Go backend ready for 500+ students.',
-        footer_right: 'B2C & B2B EdTech Platform · EN / RU / UZ'
+        footer_right: 'B2C & B2B EdTech Platform · EN / RU / UZ',
+        board_tag: 'Sample lesson',
+        st1_t: 'Snap any problem',
+        st1_p: 'The scanner instantly reads a formula or drawing from your notebook and marks the key points.',
+        st2_t: 'Watch the logic come alive',
+        st2_p: 'Altitude (90°), bisector and median are drawn line by line, in sync with the explanation.',
+        st3_t: 'Explore it in 3D',
+        st3_p: 'The flat drawing smoothly extrudes into a 3D prism with see-through faces and dashed hidden edges.',
+        st4_t: 'Hear it explained Mark Rober–style',
+        st4_p: 'Toni Lang’s voice is synced with every stroke on the board — in RU, UZ and EN.',
+        story_hint: '↕ Keep scrolling',
+        demo_eye: 'Live lesson · Every school subject',
+        demo_title: 'Try a live Toni Lang lesson right now',
+        demo_sub: 'Pick a subject or type your own topic. Toni Lang explains it in plain words, like an older friend: a real-life example, a diagram on the board, voice-over and a quick understanding check.',
+        demo_pick: 'Pick a subject:',
+        demo_free: '✓ Free · no sign-up',
+        pt1: 'Student · home & school',
+        pt2: 'For teachers',
+        pt3: 'For school leaders',
+        pt4: 'For families'
       }
     };
 
@@ -1432,8 +1555,11 @@
 
     function setLang(lang) {
       document.querySelectorAll('.lang-btn').forEach((b) => {
-        b.classList.toggle('active', b.textContent.toLowerCase() === lang);
+        const on = b.textContent.toLowerCase() === lang;
+        b.classList.toggle('active', on);
+        b.setAttribute('aria-pressed', on ? 'true' : 'false');
       });
+      try { localStorage.setItem('mtle_lang', lang); } catch {}
       const dict = I18N[lang] || I18N.ru;
       document.querySelectorAll('[data-i18n]').forEach((el) => {
         const k = el.getAttribute('data-i18n');
@@ -1447,7 +1573,19 @@
       const isDark = root.getAttribute('data-theme') === 'dark';
       root.setAttribute('data-theme', isDark ? 'light' : 'dark');
       document.getElementById('themeBtn').textContent = isDark ? '🌙' : '☀️';
+      try { localStorage.setItem('mtle_theme', isDark ? 'light' : 'dark'); } catch {}
     }
+
+    // Restore saved theme, or follow the device's dark mode
+    (function initTheme() {
+      let saved = null;
+      try { saved = localStorage.getItem('mtle_theme'); } catch {}
+      const prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+      if (saved === 'dark' || (!saved && prefersDark)) {
+        document.documentElement.setAttribute('data-theme', 'dark');
+        document.getElementById('themeBtn').textContent = '☀️';
+      }
+    })();
 
     showDemo('geo2d');
 
@@ -1463,11 +1601,109 @@
       { id: 'English / SAT', icon: '🌍', label: { ru: 'English / SAT', uz: 'Ingliz tili / SAT', en: 'English / SAT' }, prompt: { ru: 'Как безошибочно отличать точку с запятой (;) от двоеточия (:) на Digital SAT?', uz: 'Digital SAT da nuqtali vergul (;) va ikki nuqta (:) farqi nimada?', en: 'How to distinguish semicolon (;) vs colon (:) on the Digital SAT?' } }
     ];
 
+    const UI = {
+      ru: {
+        placeholder: 'Введите любую тему или вопрос…', run: 'Запустить урок →', running: 'Toni Lang готовит доску…',
+        loading: 'Готовим урок по теме «{t}»…', loading_sub: 'Обычно это занимает несколько секунд.',
+        loading_simpler: 'Объясняем ещё проще, с другим примером…', loading_deeper: 'Идём на уровень глубже…',
+        empty_t: 'Выберите предмет выше и нажмите «Запустить урок»', empty_p: 'Toni Lang построит доску, нарисует схему и объяснит тему простыми словами.',
+        ready: 'Готов', step: 'Шаг {i} / {n}', prev: '‹ Назад', next: 'Дальше ›',
+        voice_on: '🔊 Озвучка: вкл', voice_off: '🔇 Озвучка: выкл', replay: '▶ Озвучить шаг',
+        simpler: '🤔 Не понял — объясни проще', deeper: '🚀 Понял — глубже',
+        check: '🤔 Проверь себя:', hint: 'Подсказка', quiz: '🧠 Проверка понимания:', right: '✅ Верно! ', wrong: '💡 Почти! ',
+        err_t: 'Не удалось загрузить урок', err_p: 'Попробуйте ещё раз через минуту.', err_rate: 'Слишком много запросов. Подождите минуту.'
+      },
+      uz: {
+        placeholder: 'Istalgan mavzu yoki savolni yozing…', run: 'Darsni boshlash →', running: 'Toni Lang doskani tayyorlamoqda…',
+        loading: '«{t}» mavzusi bo‘yicha dars tayyorlanmoqda…', loading_sub: 'Odatda bu bir necha soniya vaqt oladi.',
+        loading_simpler: 'Boshqa misol bilan yanada soddaroq tushuntiramiz…', loading_deeper: 'Bir daraja chuqurroq boramiz…',
+        empty_t: 'Yuqoridan fanni tanlang va «Darsni boshlash» tugmasini bosing', empty_p: 'Toni Lang doska tuzadi, chizma chizadi va mavzuni oddiy so‘zlar bilan tushuntiradi.',
+        ready: 'Tayyor', step: '{i}-qadam / {n}', prev: '‹ Orqaga', next: 'Keyingi ›',
+        voice_on: '🔊 Ovoz: yoqilgan', voice_off: '🔇 Ovoz: o‘chirilgan', replay: '▶ Qadamni tinglash',
+        simpler: '🤔 Tushunmadim — soddaroq', deeper: '🚀 Tushundim — chuqurroq',
+        check: '🤔 O‘zingni tekshir:', hint: 'Ishora', quiz: '🧠 Tushunishni tekshirish:', right: '✅ To‘g‘ri! ', wrong: '💡 Deyarli! ',
+        err_t: 'Darsni yuklab bo‘lmadi', err_p: 'Bir daqiqadan so‘ng qayta urinib ko‘ring.', err_rate: 'So‘rovlar juda ko‘p. Bir daqiqa kuting.'
+      },
+      en: {
+        placeholder: 'Type any topic or question…', run: 'Start lesson →', running: 'Toni Lang is preparing the board…',
+        loading: 'Preparing a lesson on “{t}”…', loading_sub: 'This usually takes a few seconds.',
+        loading_simpler: 'Explaining it again, simpler and with a new example…', loading_deeper: 'Going one level deeper…',
+        empty_t: 'Pick a subject above and press “Start lesson”', empty_p: 'Toni Lang will build the board, draw a diagram and explain the topic in plain words.',
+        ready: 'Ready', step: 'Step {i} / {n}', prev: '‹ Back', next: 'Next ›',
+        voice_on: '🔊 Voice: on', voice_off: '🔇 Voice: off', replay: '▶ Play step',
+        simpler: '🤔 I didn’t get it — simpler', deeper: '🚀 Got it — go deeper',
+        check: '🤔 Check yourself:', hint: 'Hint', quiz: '🧠 Understanding check:', right: '✅ Correct! ', wrong: '💡 Almost! ',
+        err_t: 'Couldn’t load the lesson', err_p: 'Please try again in a minute.', err_rate: 'Too many requests. Please wait a minute.'
+      }
+    };
+    function t(key, vars) {
+      const dict = UI[getCurrentLang()] || UI.ru;
+      let s = dict[key] || UI.ru[key] || key;
+      if (vars) Object.keys(vars).forEach((k) => { s = s.split('{' + k + '}').join(vars[k]); });
+      return s;
+    }
+
+    // Lesson diagrams come from an AI model, so only safe drawing tags/attributes are kept.
+    const SVG_TAGS = new Set(['svg', 'g', 'path', 'line', 'polyline', 'polygon', 'rect', 'circle', 'ellipse', 'text', 'tspan', 'defs', 'marker', 'title', 'lineargradient', 'radialgradient', 'stop']);
+    function sanitizeSvg(raw) {
+      if (!raw || typeof raw !== 'string') return '';
+      try {
+        const doc = new DOMParser().parseFromString(raw, 'text/html');
+        const root = doc.querySelector('svg');
+        if (!root) return '';
+        const walk = (el) => {
+          Array.from(el.attributes).forEach((a) => {
+            const n = a.name.toLowerCase();
+            const v = a.value.toLowerCase();
+            if (n.startsWith('on') || n === 'href' || n === 'xlink:href' || v.includes('javascript:') || (n === 'style' && /url\(|expression|@import/.test(v))) {
+              el.removeAttribute(a.name);
+            }
+          });
+          Array.from(el.children).forEach((c) => {
+            if (!SVG_TAGS.has(c.tagName.toLowerCase())) c.remove();
+            else walk(c);
+          });
+        };
+        walk(root);
+        root.setAttribute('width', '100%');
+        root.removeAttribute('height');
+        root.setAttribute('role', 'img');
+        return root.outerHTML;
+      } catch {
+        return '';
+      }
+    }
+
     let activeSubject = 'Математика';
     let liveLesson = null;
     let liveStepIdx = 0;
     let liveVoiceOn = true;
     let liveQuizAnswered = false;
+    let lastTopic = '';
+    let lastLevel = 'teen';
+    let liveLoading = false;
+
+    function applyDemoTexts() {
+      const inp = document.getElementById('liveTopicInput');
+      if (inp) inp.placeholder = t('placeholder');
+      const runBtn = document.getElementById('liveRunBtn');
+      if (runBtn && !liveLoading) runBtn.textContent = t('run');
+      const set = (id, key) => { const el = document.getElementById(id); if (el) el.textContent = t(key); };
+      set('prevStepBtn', 'prev');
+      set('nextStepBtn', 'next');
+      set('replayVoiceBtn', 'replay');
+      set('simplerBtn', 'simpler');
+      set('deeperBtn', 'deeper');
+      set('voiceToggleBtn', liveVoiceOn ? 'voice_on' : 'voice_off');
+    }
+
+    function updateLevelButtons() {
+      const ready = Boolean(liveLesson) && !liveLoading;
+      ['simplerBtn', 'deeperBtn'].forEach((id) => {
+        const b = document.getElementById(id);
+        if (b) b.disabled = !ready;
+      });
+    }
 
     function getCurrentLang() {
       const l = (document.documentElement.lang || 'ru').toLowerCase();
@@ -1522,7 +1758,7 @@
     function toggleLiveVoice() {
       liveVoiceOn = !liveVoiceOn;
       const btn = document.getElementById('voiceToggleBtn');
-      if (btn) btn.textContent = liveVoiceOn ? '🔊 Озвучка: Вкл' : '🔇 Озвучка: Выкл';
+      if (btn) btn.textContent = liveVoiceOn ? t('voice_on') : t('voice_off');
       if (!liveVoiceOn && 'speechSynthesis' in window) window.speechSynthesis.cancel();
     }
 
@@ -1537,11 +1773,12 @@
         canvas.innerHTML = `
           <div style="text-align:center;padding:56px 16px;color:var(--ink-muted);">
             <div style="font-size:2rem;margin-bottom:10px;">✨</div>
-            <div style="font-weight:700;color:var(--ink);font-size:1.05rem;margin-bottom:6px;">Выберите любой предмет выше и нажмите «Запустить урок →»</div>
-            <div style="font-size:0.88rem;">Toni Lang мгновенно построит доску, чертежи и объяснение в стиле Марка Робера через защищённый серверный Cerebras-прокси.</div>
+            <div style="font-weight:700;color:var(--ink);font-size:1.05rem;margin-bottom:6px;">${escapeHtml(t('empty_t'))}</div>
+            <div style="font-size:0.88rem;">${escapeHtml(t('empty_p'))}</div>
           </div>
         `;
-        if (counter) counter.textContent = 'Готов';
+        if (counter) counter.textContent = t('ready');
+        updateLevelButtons();
         if (prevBtn) prevBtn.disabled = true;
         if (nextBtn) nextBtn.disabled = true;
         return;
@@ -1549,14 +1786,15 @@
 
       const step = liveLesson.steps[liveStepIdx];
       const total = liveLesson.steps.length;
-      if (counter) counter.textContent = `Шаг ${liveStepIdx + 1} / ${total}`;
+      if (counter) counter.textContent = t('step', { i: liveStepIdx + 1, n: total });
+      updateLevelButtons();
       if (prevBtn) prevBtn.disabled = liveStepIdx <= 0;
       if (nextBtn) nextBtn.disabled = liveStepIdx >= total - 1;
 
       const isLast = liveStepIdx === total - 1;
       const quizHtml = isLast && liveLesson.quiz && Array.isArray(liveLesson.quiz.options) ? `
         <div class="quiz-card">
-          <div style="font-weight:700;font-size:0.9rem;margin-bottom:4px;">🧠 Проверка понимания: ${escapeHtml(liveLesson.quiz.question)}</div>
+          <div style="font-weight:700;font-size:0.9rem;margin-bottom:4px;">${escapeHtml(t('quiz'))} ${escapeHtml(liveLesson.quiz.question)}</div>
           <div class="quiz-opts" id="liveQuizOpts">
             ${liveLesson.quiz.options.map((opt, idx) => `
               <button type="button" class="quiz-opt" onclick="answerLiveQuiz(${idx}, this)">${escapeHtml(opt)}</button>
@@ -1566,10 +1804,19 @@
         </div>
       ` : '';
 
+      const chk = step.check && step.check.question ? step.check : null;
+      const checkHtml = chk ? `
+        <div class="check-card">
+          <div class="check-q">${escapeHtml(t('check'))} ${escapeHtml(chk.question)}</div>
+          ${chk.hint ? `<button type="button" class="hint-btn" onclick="this.nextElementSibling.hidden=false;this.remove();">💡 ${escapeHtml(t('hint'))}</button>
+          <div class="hint-text" hidden>${escapeHtml(chk.hint)}</div>` : ''}
+        </div>
+      ` : '';
+
       canvas.innerHTML = `
         <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:14px;">
           <div style="font-weight:800;font-size:1.02rem;color:var(--ink);">${escapeHtml(liveLesson.title)} — <span style="color:var(--blue);">${escapeHtml(step.stage)}</span></div>
-          <span style="font-family:'JetBrains Mono',monospace;font-size:0.75rem;color:var(--ink-muted);">${escapeHtml(liveLesson.subject || activeSubject)} · ${escapeHtml(liveLesson.provider || 'cerebras')}</span>
+          <span style="font-family:'JetBrains Mono',monospace;font-size:0.75rem;color:var(--ink-muted);">${escapeHtml(liveLesson.subject || activeSubject)}</span>
         </div>
         <div class="demo-layout">
           <div>
@@ -1579,13 +1826,14 @@
             </div>
           </div>
           <div style="min-height:190px;display:flex;align-items:center;justify-content:center;">
-            ${step.svg || ''}
+            ${sanitizeSvg(step.svg)}
           </div>
         </div>
         <div class="toni-caption">
           <div class="toni-avatar">TL</div>
           <div><strong>Toni Lang:</strong> «${escapeHtml(step.speech)}»</div>
         </div>
+        ${checkHtml}
         ${quizHtml}
       `;
     }
@@ -1601,7 +1849,7 @@
       });
       const fb = document.getElementById('liveQuizFeedback');
       if (fb) {
-        fb.textContent = (idx === correct ? '✅ Верно! ' : '💡 Почти! ') + (liveLesson.quiz.explanation || '');
+        fb.textContent = (idx === correct ? t('right') : t('wrong')) + (liveLesson.quiz.explanation || '');
       }
     }
 
@@ -1615,25 +1863,34 @@
       }
     }
 
-    async function startLiveDemo(e) {
+    function requestLevel(level) {
+      if (!lastTopic || liveLoading) return;
+      startLiveDemo(null, level, lastTopic);
+    }
+
+    async function startLiveDemo(e, level, forcedTopic) {
       if (e) e.preventDefault();
+      if (liveLoading) return;
       const inp = document.getElementById('liveTopicInput');
       const runBtn = document.getElementById('liveRunBtn');
       const canvas = document.getElementById('liveStudioCanvas');
-      const topic = (inp ? inp.value : '').trim();
+      const topic = (forcedTopic || (inp ? inp.value : '')).trim();
       if (topic.length < 2) return;
+      level = level || 'teen';
+      liveLoading = true;
+      updateLevelButtons();
 
       if ('speechSynthesis' in window) window.speechSynthesis.cancel();
       if (runBtn) {
         runBtn.disabled = true;
-        runBtn.textContent = 'Toni Lang готовит доску...';
+        runBtn.textContent = t('running');
       }
       if (canvas) {
         canvas.innerHTML = `
           <div style="text-align:center;padding:64px 16px;color:var(--ink-muted);">
             <div style="font-size:1.8rem;margin-bottom:10px;">⚡</div>
-            <div style="font-weight:700;color:var(--ink);margin-bottom:6px;">Генерируем урок по теме «${escapeHtml(topic)}»...</div>
-            <div style="font-size:0.86rem;">Запрос идёт через защищённый Cloudflare Edge Proxy → Cerebras AI</div>
+            <div style="font-weight:700;color:var(--ink);margin-bottom:6px;">${escapeHtml(level === 'simpler' ? t('loading_simpler') : level === 'deeper' ? t('loading_deeper') : t('loading', { t: topic }))}</div>
+            <div style="font-size:0.86rem;">${escapeHtml(t('loading_sub'))}</div>
           </div>
         `;
       }
@@ -1642,11 +1899,14 @@
         const res = await fetch('/api/demo-lesson', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ topic, subject: activeSubject, lang: getCurrentLang() })
+          body: JSON.stringify({ topic, subject: activeSubject, lang: getCurrentLang(), level })
         });
-        const data = await res.json();
-        if (!res.ok) throw new Error(data.error || ('HTTP ' + res.status));
+        let data = {};
+        try { data = await res.json(); } catch {}
+        if (!res.ok) throw new Error(res.status === 429 ? t('err_rate') : t('err_p'));
         liveLesson = data;
+        lastTopic = topic;
+        lastLevel = level;
         liveStepIdx = 0;
         renderLiveStep();
         speakCurrentStep();
@@ -1654,16 +1914,18 @@
         if (canvas) {
           canvas.innerHTML = `
             <div style="text-align:center;padding:48px 16px;color:var(--red);">
-              <div style="font-weight:700;margin-bottom:6px;">Не удалось загрузить демо-урок</div>
-              <div style="font-size:0.86rem;color:var(--ink-muted);">${escapeHtml(err && err.message ? err.message : 'Проверьте соединение и повторите попытку.')}</div>
+              <div style="font-weight:700;margin-bottom:6px;">${escapeHtml(t('err_t'))}</div>
+              <div style="font-size:0.86rem;color:var(--ink-muted);">${escapeHtml(err && err.message ? err.message : t('err_p'))}</div>
             </div>
           `;
         }
       } finally {
+        liveLoading = false;
         if (runBtn) {
           runBtn.disabled = false;
-          runBtn.textContent = 'Запустить урок →';
+          runBtn.textContent = t('run');
         }
+        updateLevelButtons();
       }
     }
 
@@ -1671,10 +1933,26 @@
     setLang = function(lang) {
       _origSetLang(lang);
       renderSubjectChips();
+      applyDemoTexts();
+      renderLiveStep();
     };
 
     renderSubjectChips();
+    applyDemoTexts();
     renderLiveStep();
+
+    // Restore the visitor's language, or pick it from the device on the first visit
+    (function initLang() {
+      let saved = null;
+      try { saved = localStorage.getItem('mtle_lang'); } catch {}
+      const nav = (navigator.language || '').toLowerCase();
+      const guess = nav.startsWith('uz') ? 'uz' : 'ru';
+      const lang = ['ru', 'uz', 'en'].includes(saved) ? saved : guess;
+      if (lang !== 'ru') {
+        setLang(lang);
+        selectSubjectDemo(activeSubject);
+      }
+    })();
 
     // === Cinematic Scroll Choreography (Astra 6.3 Blueprint: Apple / Lusion / SBS The Boat) ===
     (function initCinematicMotion() {
