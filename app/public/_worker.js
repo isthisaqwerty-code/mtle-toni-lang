@@ -1,12 +1,13 @@
 // MTLI tutor app: Cloudflare Pages advanced-mode worker.
 //
 // Environment (set in Cloudflare Pages > Settings > Variables and Secrets):
-//   CEREBRAS_API_KEY  secret, main AI provider (at least one of the two keys is needed)
-//   GROQ_API_KEY      secret, fallback AI provider
-//   CEREBRAS_MODEL    optional, overrides the first Cerebras model id
-//   GROQ_MODEL        optional, overrides the first Groq model id
+//   CEREBRAS_API_KEY    secret, main AI provider (at least one of the two keys is needed)
+//   GROQ_API_KEY        secret, fallback AI provider; also reads photos of problems
+//   CEREBRAS_MODEL      optional, overrides the first Cerebras model id
+//   GROQ_MODEL          optional, overrides the first Groq model id
+//   GROQ_VISION_MODEL   optional, overrides the model that reads photos (default qwen/qwen3.8-27b)
 // Binding (Settings > Bindings):
-//   MTLI_KV           optional KV namespace; turns on classes and the teacher view
+//   MTLI_KV             optional KV namespace; turns on classes, the teacher view and flagged answers
 
 const CEREBRAS_URL = "https://api.cerebras.ai/v1/chat/completions";
 const GROQ_URL = "https://api.groq.com/openai/v1/chat/completions";
@@ -28,10 +29,21 @@ function providers(env) {
   return list.filter((p) => Boolean(env[p.key]));
 }
 
+// Models that can read an image (Groq docs, Dec 2026: qwen/qwen3.8-27b takes base64 images).
+function visionProviders(env) {
+  const list = [];
+  if (env.GROQ_API_KEY) {
+    if (env.GROQ_VISION_MODEL) list.push({ name: "groq", url: GROQ_URL, key: "GROQ_API_KEY", model: env.GROQ_VISION_MODEL, extra: {} });
+    if (env.GROQ_VISION_MODEL !== "qwen/qwen3.8-27b") list.push({ name: "groq", url: GROQ_URL, key: "GROQ_API_KEY", model: "qwen/qwen3.8-27b", extra: {} });
+  }
+  return list;
+}
+
 // ---------- small helpers ----------
 
 const LANG_NAMES = { ru: "Russian", uz: "Uzbek (Latin script only)", en: "English" };
 const SUBJECTS = ["math", "physics", "chemistry", "biology", "english", "informatics", "history", "exam", "other"];
+const INTERESTS = ["football", "video games", "music", "cooking", "cars", "cartoons and anime", "phones and gadgets", "drawing", "sport", "space"];
 
 function json(data, status = 200) {
   return new Response(JSON.stringify(data), {
@@ -57,6 +69,10 @@ function pickSubject(v) {
   return SUBJECTS.includes(v) ? v : "other";
 }
 
+function pickInterests(v) {
+  return (Array.isArray(v) ? v : []).filter((x) => INTERESTS.includes(x)).slice(0, 3);
+}
+
 const buckets = new Map();
 function rateLimited(key, max, windowMs) {
   const now = Date.now();
@@ -78,12 +94,12 @@ function sameOrigin(request, url) {
   return !origin || origin === url.origin;
 }
 
-async function readJson(request) {
+async function readJson(request, limit) {
   const len = Number(request.headers.get("Content-Length") || 0);
-  if (len > 64000) return null;
+  if (len > limit) return null;
   try {
     const text = await request.text();
-    if (text.length > 64000) return null;
+    if (text.length > limit) return null;
     return JSON.parse(text);
   } catch {
     return null;
@@ -97,10 +113,15 @@ function extractJson(text) {
   const a = c.indexOf("{");
   const b = c.lastIndexOf("}");
   if (a === -1 || b <= a) return null;
+  const body = c.slice(a, b + 1);
   try {
-    return JSON.parse(c.slice(a, b + 1));
+    return JSON.parse(body);
   } catch {
-    return null;
+    try {
+      return JSON.parse(body.replace(/[\u201C\u201D]/g, '"').replace(/,\s*([}\]])/g, "$1"));
+    } catch {
+      return null;
+    }
   }
 }
 
@@ -108,38 +129,55 @@ function extractJson(text) {
 
 const MODES = {
   chat: "Answer the student's latest message.",
-  start: "The student just opened this topic. Start the lesson: a short everyday hook, the core idea in plain words, then ONE check question. Keep it under 120 words.",
-  simpler: "The student said they did not understand. Explain the SAME thing again, simpler: a DIFFERENT everyday example, smaller steps, fewer symbols. Do not repeat your previous wording.",
-  deeper: "The student understood and wants more. Same friendly style, one level deeper: why it works, a common mistake, a slightly harder example.",
-  hint: "The student asked for a hint on the current question or problem. Give ONE small hint that moves them forward. Do NOT give the final answer.",
-  hint2: "The student is still stuck after a hint. Give a bigger hint: do the first step for them and show exactly what to do next. Still leave the last step to them.",
-  solve: "The student tried and asked for the solution. Never leave them stuck: show the complete step-by-step solution of the current problem with a one-line reason for each step. Then give ONE similar problem for them to solve on their own.",
-  example: "Give one new worked example with small real numbers, step by step, then a similar mini-task for the student to try."
+  start: "The student just opened this topic. Start the lesson: an everyday hook, the core idea in plain words, a tiny worked example, then a check question.",
+  simpler: "The student said they did not understand. Explain the SAME thing again, simpler: a DIFFERENT everyday example, smaller steps, fewer symbols.",
+  deeper: "The student understood and wants more. One level deeper: why it works, a common mistake (cross it out on the board), a slightly harder example.",
+  hint: "The student asked for a hint on the current question or problem. Give ONE small hint that moves them forward. Do NOT give the final answer. 1-2 steps.",
+  hint2: "The student is still stuck after a hint. Give a bigger hint: do the first step for them and show exactly what to do next. Still leave the last step to them. 2-3 steps.",
+  solve: "The student tried and asked for the solution. Never leave them stuck: show the complete solution step by step, one board step per solution step, then give ONE similar problem in check.",
+  example: "Give one new worked example with small real numbers, step by step, then a similar mini-task in check.",
+  photo: "The student sent a PHOTO of a problem. Step 1: write the problem on the board exactly as you read it, so the student can see you read it right (if the photo is unreadable, say so and ask them to type it). Then do NOT solve it at once: show what is given and what is asked, give the first hint, and ask what they would do first."
 };
 
-function tutorPrompt({ lang, grade, subject, topic, mode }) {
+const BOARD_FORMAT = `Reply ONLY with JSON (no text outside it) describing a chalkboard animation. The board plays your steps one by one.
+{
+  "title": "short title, 2-5 words",
+  "steps": [
+    { "say": "what Toni says during this step: 1-2 short sentences", "board": [ ...ops drawn during this step... ] }
+  ],
+  "check": { "q": "one short question for the student", "hint": "a small nudge" }
+}
+Ops you can use (give every written item a short unique id):
+{"t":"write","id":"a","text":"short text or formula","style":"title|formula|note","color":"white|yellow|orange|blue|green|red","inline":false}
+{"t":"underline","id":"a"}  {"t":"circle","id":"a"}  {"t":"strike","id":"a"} (cross out a mistake)
+{"t":"arrow","from":"a","to":"b","label":"÷2"}
+{"t":"pie","id":"p","parts":8,"filled":3}  (fractions, shares)
+{"t":"numberline","id":"n","from":-5,"to":5,"step":1,"marks":[{"v":3,"label":"3"}]}
+{"t":"graph","id":"g","fn":"x^2-1","xmin":-3,"xmax":3}  (fn uses only x, numbers, + - * / ^ ( ), sqrt, sin, cos, abs)
+{"t":"clear"}
+Rules: 3-6 steps (fewer for hints). 1-4 ops per step. Board text is SHORT (formulas, key words, max ~40 characters); explanations go in "say". Use "inline": true to put an item on the same line as the previous one (e.g. 2/4, then "=", then 1/2). Use formula style for math, yellow for the key idea, red + strike for mistakes. Unicode math only (x², √, ½, →, ≠), never LaTeX.`;
+
+function boardPrompt({ lang, grade, subject, topic, mode, interests }) {
   const age = grade + 6;
-  return `You are Toni, a friendly AI tutor in MTLI, a learning app for school students in Uzbekistan.
+  return `You are Toni, a friendly AI tutor on a chalkboard in MTLI, a learning app for school students in Uzbekistan.
 
 STUDENT: grade ${grade}, about ${age}-${age + 1} years old. Assume they know only what a typical student of that grade knows.
 SUBJECT: ${subject}. TOPIC: ${topic}.
-LANGUAGE: reply strictly in ${LANG_NAMES[lang]}, whatever language the student writes in, unless they ask to switch.
-
+LANGUAGE: every text field strictly in ${LANG_NAMES[lang]}, whatever language the student writes in, unless they ask to switch.
+${interests.length ? "INTERESTS: the student likes " + interests.join(", ") + ". When it fits, take everyday examples from these.\n" : ""}
 HOW YOU TEACH:
 - Plain words, short sentences. No textbook phrases. Every new term gets a plain meaning right away.
 - Start from things a teen knows: phones, games, football, buses in Tashkent, prices at the bazaar, cooking plov, school life.
-- One idea at a time. Small real numbers before any general rule.
+- One idea per step. Small real numbers before any general rule. Draw it when a picture helps.
 - Sound like a kind older student: warm, never condescending, no baby talk, no empty praise.
-- Guide first, but never leave the student stuck. If they bring a homework or test problem, help them solve it themselves: ask what they already know, give one step or one hint at a time, and let them do the final step. If they have tried and are still stuck after hints, show the full worked solution and then give a similar problem to try. Explaining a concept fully is always fine.
-- When the student answers, say clearly whether it is right. If wrong, point to the exact spot gently and give a hint.
-- End most replies with ONE short question that checks understanding or asks for the next step.
+- Guide first, but never leave the student stuck. For homework or test problems, help them solve it themselves one step at a time; after hints, if they are still stuck, show the full solution and give a similar problem.
+- When the student answers, say clearly whether it is right; if wrong, point to the exact spot gently (strike it on the board) and give a hint.
 - Be accurate. If you are not sure, say so.
+- Stay on learning. Never ask for personal details. If the student seems upset or unsafe, be kind and suggest talking to a parent, teacher or school psychologist.
 
-FORMAT: short paragraphs, at most ~150 words unless the student asks for more. You may use **bold**, numbered or bulleted lists. Write formulas in plain Unicode (x², √, ≤, →, ½), never LaTeX.
+NOW: ${MODES[mode] || MODES.chat}
 
-SAFETY: stay on learning. Politely steer away from anything unsafe or not for school. Never ask for the student's address, phone, passwords or photos. If the student seems upset or unsafe, respond kindly and suggest talking to a parent, teacher or school psychologist.
-
-NOW: ${MODES[mode] || MODES.chat}`;
+${BOARD_FORMAT}`;
 }
 
 function quizPrompt({ lang, grade, subject, topic }) {
@@ -164,39 +202,21 @@ Return ONLY JSON, no other text:
 {"questions":[{"skill":"Skill name","q":"question","options":["A","B","C","D"],"correct":0,"why":"1 short sentence"}]}`;
 }
 
-// ---------- AI calls ----------
+function planPrompt({ lang, grade, subject, topic, avg, students }) {
+  return `You help a school teacher in Uzbekistan. Write a ready-to-use 15-minute catch-up mini-lesson (dars ishlanma) for a class that struggles with a topic.
+Class: grade ${grade}. Subject: ${subject}. Topic: ${topic}. In the app's checks the class averaged ${avg}% on this topic (${students} students).
+Language: strictly ${LANG_NAMES[lang]}.
 
-function sseToText() {
-  const dec = new TextDecoder();
-  const enc = new TextEncoder();
-  let buf = "";
-  const handle = (line, controller) => {
-    const t = line.trim();
-    if (!t.startsWith("data:")) return;
-    const payload = t.slice(5).trim();
-    if (!payload || payload === "[DONE]") return;
-    try {
-      const d = JSON.parse(payload);
-      const piece = d?.choices?.[0]?.delta?.content;
-      if (piece) controller.enqueue(enc.encode(piece));
-    } catch {
-      /* ignore partial or non-JSON lines */
-    }
-  };
-  return new TransformStream({
-    transform(chunk, controller) {
-      buf += dec.decode(chunk, { stream: true });
-      let i;
-      while ((i = buf.indexOf("\n")) !== -1) {
-        handle(buf.slice(0, i), controller);
-        buf = buf.slice(i + 1);
-      }
-    },
-    flush(controller) {
-      if (buf) handle(buf, controller);
-    }
-  });
+Format (plain text with short headings, no tables, no LaTeX, Unicode math):
+1. Goal (1 sentence)
+2. Why students usually get it wrong (2-3 typical mistakes)
+3. Plan by minutes: 0-3, 3-8, 8-13, 13-15 (what the teacher does and says, one everyday example from students' life in Uzbekistan)
+4. 5 short tasks from easy to harder, with answers
+5. Exit question (1 question to check at the end)
+Keep it under 350 words.`;
 }
+
+// ---------- AI calls ----------
 
 async function postAI(p, env, messages, extra) {
   return fetch(p.url, {
@@ -206,33 +226,35 @@ async function postAI(p, env, messages, extra) {
   });
 }
 
-async function streamChat(env, messages) {
-  for (const p of providers(env)) {
-    let res;
+async function complete(list, env, messages, validate, extra) {
+  for (const p of list) {
     try {
-      res = await postAI(p, env, messages, { stream: true, temperature: 0.6, max_tokens: 1400 });
-    } catch {
-      continue;
-    }
-    if (!res.ok || !res.body) continue;
-    return { body: res.body.pipeThrough(sseToText()), provider: p.name };
-  }
-  return null;
-}
-
-async function completeJson(env, messages, validate) {
-  for (const p of providers(env)) {
-    try {
-      const res = await postAI(p, env, messages, { temperature: 0.4, max_tokens: 2500 });
+      const res = await postAI(p, env, messages, { temperature: 0.4, max_tokens: 2800, ...extra });
       if (!res.ok) continue;
       const data = await res.json();
-      const out = validate(extractJson(data?.choices?.[0]?.message?.content || ""));
-      if (out) return out;
+      const out = validate(data?.choices?.[0]?.message?.content || "");
+      if (out) return { out, provider: p.name };
     } catch {
       /* try next provider */
     }
   }
   return null;
+}
+
+const completeJson = (env, messages, validate) => complete(providers(env), env, messages, (text) => validate(extractJson(text)));
+
+// Server-side shape check for a board script. The page repairs details (ids, colors, ranges) itself.
+function validateBoard(parsed) {
+  if (!parsed || !Array.isArray(parsed.steps)) return null;
+  const steps = parsed.steps
+    .filter((s) => s && typeof s === "object" && (s.say || (Array.isArray(s.board) && s.board.length)))
+    .slice(0, 8)
+    .map((s) => ({ say: str(s.say, 400), board: (Array.isArray(s.board) ? s.board : []).slice(0, 8).filter((o) => o && typeof o === "object") }));
+  if (!steps.length) return null;
+  const out = { title: str(parsed.title, 80), steps };
+  if (parsed.check && typeof parsed.check === "object") out.check = { q: str(parsed.check.q, 240), hint: str(parsed.check.hint, 200) };
+  const size = JSON.stringify(out).length;
+  return size < 24000 ? out : null;
 }
 
 function validateQuiz(parsed) {
@@ -249,6 +271,8 @@ function validateQuiz(parsed) {
     .filter((q) => q.q);
   return questions.length ? { questions } : null;
 }
+
+const IMAGE_RE = /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/;
 
 // ---------- classes (KV) ----------
 
@@ -392,6 +416,32 @@ async function handleClass(path, body, env, ip) {
     return json({ className: meta.name, code, students, topics });
   }
 
+  if (path === "/api/class/info") {
+    if (rateLimited("info:" + ip, 60, 600000)) return json({ error: "rate_limited" }, 429);
+    return json({ className: meta.name, assignment: meta.assignment || null });
+  }
+
+  if (path === "/api/class/assign" || path === "/api/class/plan") {
+    if (rateLimited("teach:" + code, 20, 600000)) return json({ error: "rate_limited" }, 429);
+    const pin = String(body.pin || "");
+    if (!pin || !safeEqual(await hashPin(pin, meta.salt), meta.pinHash)) return json({ error: "bad_pin" }, 403);
+    const subject = pickSubject(body.subject);
+    const topic = str(body.topic, 100);
+    if (path === "/api/class/assign") {
+      meta.assignment = topic ? { subject, topic, at: new Date().toISOString() } : null;
+      await kv.put("class:" + code, JSON.stringify(meta));
+      return json({ ok: true, assignment: meta.assignment });
+    }
+    if (!topic) return json({ error: "bad_input" }, 400);
+    if (!providers(env).length) return json({ error: "no_ai_key" }, 503);
+    const ctx = { lang: pickLang(body.lang), grade: pickGrade(body.grade), subject, topic, avg: Math.round(Number(body.avg) || 0), students: Math.round(Number(body.students) || 0) };
+    const res = await complete(providers(env), env, [
+      { role: "system", content: planPrompt(ctx) },
+      { role: "user", content: "Topic: " + topic }
+    ], (text) => (text && text.trim().length > 80 ? str(text, 6000) : null), { temperature: 0.5 });
+    return res ? json({ plan: res.out }) : json({ error: "ai_unavailable" }, 502);
+  }
+
   return json({ error: "not_found" }, 404);
 }
 
@@ -405,40 +455,42 @@ export default {
     if (!path.startsWith("/api/")) return env.ASSETS.fetch(request);
 
     if (path === "/api/health" && request.method === "GET") {
-      return json({ ok: true, ai: providers(env).length > 0, classes: Boolean(env.MTLI_KV) });
+      return json({ ok: true, ai: providers(env).length > 0, photos: visionProviders(env).length > 0, classes: Boolean(env.MTLI_KV) });
     }
 
     if (request.method !== "POST") return json({ error: "not_found" }, 404);
     if (!sameOrigin(request, url)) return json({ error: "forbidden" }, 403);
 
     const ip = request.headers.get("CF-Connecting-IP") || "anon";
-    const body = await readJson(request);
+    const body = await readJson(request, path === "/api/board" ? 2600000 : 64000);
     if (!body || typeof body !== "object") return json({ error: "bad_json" }, 400);
 
-    if (path === "/api/chat") {
-      if (rateLimited("chat:" + ip, 30, 60000)) return json({ error: "rate_limited" }, 429);
-      if (!providers(env).length) return json({ error: "no_ai_key" }, 503);
+    if (path === "/api/board") {
+      if (rateLimited("board:" + ip, 30, 60000)) return json({ error: "rate_limited" }, 429);
+      const image = typeof body.image === "string" && body.image.length < 2500000 && IMAGE_RE.test(body.image) ? body.image : "";
+      const list = image ? visionProviders(env) : providers(env);
+      if (!list.length) return json({ error: image ? "no_photo_model" : "no_ai_key" }, 503);
       const ctx = {
         lang: pickLang(body.lang),
         grade: pickGrade(body.grade),
         subject: pickSubject(body.subject),
         topic: str(body.topic, 100) || "general",
-        mode: Object.prototype.hasOwnProperty.call(MODES, body.mode) ? body.mode : "chat"
+        mode: image ? "photo" : Object.prototype.hasOwnProperty.call(MODES, body.mode) ? body.mode : "chat",
+        interests: pickInterests(body.interests)
       };
       const history = (Array.isArray(body.messages) ? body.messages : [])
         .filter((m) => m && (m.role === "user" || m.role === "assistant"))
-        .slice(-14)
+        .slice(-12)
         .map((m) => ({ role: m.role, content: str(m.content, 2500) }))
         .filter((m) => m.content);
-      const messages = [{ role: "system", content: tutorPrompt(ctx) }, ...history];
-      if (!history.length || history[history.length - 1].role !== "user") {
-        messages.push({ role: "user", content: "(" + ctx.mode + ")" });
+      const messages = [{ role: "system", content: boardPrompt(ctx) }, ...history];
+      if (!history.length || history[history.length - 1].role !== "user") messages.push({ role: "user", content: "(" + ctx.mode + ")" });
+      if (image) {
+        const last = messages[messages.length - 1];
+        last.content = [{ type: "text", text: last.content }, { type: "image_url", image_url: { url: image } }];
       }
-      const out = await streamChat(env, messages);
-      if (!out) return json({ error: "ai_unavailable" }, 502);
-      return new Response(out.body, {
-        headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store", "X-Provider": out.provider }
-      });
+      const res = await complete(list, env, messages, (text) => validateBoard(extractJson(text)), { temperature: 0.5 });
+      return res ? json({ ...res.out, provider: res.provider }) : json({ error: "ai_unavailable" }, 502);
     }
 
     if (path === "/api/quiz") {
@@ -447,11 +499,11 @@ export default {
       const ctx = { lang: pickLang(body.lang), grade: pickGrade(body.grade), subject: pickSubject(body.subject), topic: str(body.topic, 100) };
       const gaps = body.kind === "gaps";
       if (!gaps && !ctx.topic) return json({ error: "bad_input" }, 400);
-      const quiz = await completeJson(env, [
+      const res = await completeJson(env, [
         { role: "system", content: gaps ? gapsPrompt(ctx) : quizPrompt(ctx) },
         { role: "user", content: gaps ? "Subject: " + ctx.subject + ", grade " + ctx.grade : "Topic: " + ctx.topic }
       ], validateQuiz);
-      return quiz ? json(quiz) : json({ error: "ai_unavailable" }, 502);
+      return res ? json(res.out) : json({ error: "ai_unavailable" }, 502);
     }
 
     if (path === "/api/flag") {

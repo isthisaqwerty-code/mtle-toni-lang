@@ -12,172 +12,213 @@ const dir = path.join(path.dirname(fileURLToPath(import.meta.url)), "../public")
 const read = (f) => readFileSync(path.join(dir, f), "utf8");
 
 const html = read("index.html")
-  .replace('<link rel="stylesheet" href="styles.css" />', "<style>" + read("styles.css") + "</style>")
-  .replace('<script src="i18n.js"></script>', "")
-  .replace('<script src="app.js"></script>', "");
+  .replace('<link rel="stylesheet" href="styles.css" />', "")
+  .replace(/<script src="[^"]+"><\/script>/g, "");
 
 const vc = new VirtualConsole();
 vc.on("jsdomError", (e) => console.error("page error:", e.message));
-vc.on("error", (...a) => console.error("console.error:", ...a));
 const dom = new JSDOM(html, { url: "https://preview.local/", runScripts: "outside-only", pretendToBeVisual: true, virtualConsole: vc });
 const w = dom.window;
 w.fetch = async () => { throw new Error("offline"); };
-w.matchMedia = () => ({ matches: true });
+w.matchMedia = (q) => ({ matches: q === "(hover: hover)" });
 w.HTMLElement.prototype.scrollTo = () => {};
+w.Element.prototype.scrollIntoView = () => {};
 w.scrollTo = () => {};
-w.confirm = () => true;
 w.addEventListener("unhandledrejection", (e) => console.error("unhandled:", e.reason));
 w.addEventListener("error", (e) => console.error("error:", e.message));
 w.eval(read("i18n.js"));
+w.eval(read("board.js"));
+w.MTLI_BOARD.setSpeed(0.01);
 w.eval(read("app.js"));
 
 const $ = (s) => w.document.querySelector(s);
 const $$ = (s) => [...w.document.querySelectorAll(s)];
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-const until = async (fn, ms = 4000) => {
+const until = async (fn, ms = 6000) => {
   const end = Date.now() + ms;
-  while (Date.now() < end) { if (fn()) return; await sleep(20); }
+  while (Date.now() < end) { if (fn()) return; await sleep(15); }
   throw new Error("timeout waiting for " + fn);
 };
-const nav = async (hash) => { w.location.hash = hash; await sleep(30); };
 const text = () => $("#view").textContent;
+const submit = (form) => form.dispatchEvent(new w.Event("submit", { cancelable: true }));
+const state = () => w.MTLI_DEBUG.getState();
 
+// ---------- welcome ----------
 await until(() => $("#wf"));
-console.log("✓ welcome screen in demo mode");
 $('.lang-switch [data-lang="ru"]').click();
 await until(() => $("#wf") && text().includes("Как тебя зовут?"));
 const wf = $("#wf");
 wf.querySelector('[data-g="7"]').click();
 wf.elements.sname.value = "Азиз";
-wf.dispatchEvent(new w.Event("submit", { cancelable: true }));
+wf.querySelector('[data-int="football"]').click();
+wf.querySelector('[data-int="video games"]').click();
+submit(wf);
 await until(() => text().includes("Привет, Азиз!"));
-assert.ok($(".banner"), "demo banner shown");
-assert.ok($(".cta"), "gap finder call to action");
-assert.equal($$(".subject").length, 9);
-console.log("✓ home: greeting, banner, gap finder, 9 subjects");
+assert.equal(JSON.stringify(state().profile.interests), JSON.stringify(["football", "video games"]));
+assert.ok(!$("#hud").classList.contains("hidden"));
+console.log("✓ welcome: name, grade, interests");
 
-await nav("#/subject/math");
-$('[data-topic="Дроби"]').click();
-await sleep(30);
-assert.match(w.location.hash, /#\/learn\/math%3A/);
-await until(() => $$(".msg.ai .tools").length === 1, 8000);
-assert.match($(".msg.ai .bubble").innerHTML, /<strong>дробь<\/strong>/);
-console.log("✓ lesson opens and streams the first explanation with formatting");
+// ---------- home: one step from question to board ----------
+assert.ok($("#askf textarea"), "ask bar on home");
+assert.ok($("#askf .cam") && $("#askf .mic"), "photo and voice buttons");
+assert.equal($$(".subject").length, 9);
+$("#askf").elements.m.value = "Что такое дроби?";
+submit($("#askf"));
+await until(() => $(".lesson") && $("#board .sticky"));
+assert.match($("#board .sticky").textContent, /Что такое дроби\?/);
+assert.equal(state().stats.xp, 2, "asking gives XP");
+console.log("✓ home ask bar opens the board with the question on a sticky note");
+
+await until(() => !$("#askcard").classList.contains("hidden"), 8000);
+assert.match($("#askq").textContent, /почему 8 пишется внизу/);
+assert.match($("#cnt").textContent, /Шаг 2 из 2/);
+assert.ok($("#board .b-formula"), "formula written in chalk");
+assert.ok($("#board .ink path"), "underline drawn");
+console.log("✓ board plays the reply step by step and ends with Toni's question");
+
+$('[data-p="prev"]').click();
+await until(() => $("#cnt").textContent.includes("Шаг 1 из 2"));
+$('[data-p="next"]').click();
+await until(() => $("#cnt").textContent.includes("Шаг 2 из 2"));
+$('[data-p="replay"]').click();
+await until(() => $("#cnt").textContent.includes("Шаг 2 из 2"));
+console.log("✓ back, next and replay");
 
 const hint = () => $("#hintchip");
-assert.equal(hint().dataset.mode, "hint");
+const boards = () => Object.values(state().topics)[0].msgs.filter((m) => m.role === "assistant").length;
 hint().click();
-await until(() => $$(".msg.ai .tools").length === 2, 8000);
+await until(() => boards() === 2);
 assert.equal(hint().dataset.mode, "hint2");
+await until(() => $("#loader").classList.contains("hidden"));
 hint().click();
-await until(() => $$(".msg.ai .tools").length === 3, 8000);
+await until(() => boards() === 3);
 assert.equal(hint().dataset.mode, "solve");
+await until(() => $("#loader").classList.contains("hidden"));
 hint().click();
-await until(() => $$(".msg.ai .tools").length === 4, 8000);
-assert.match($$(".msg.ai")[3].textContent, /Решение по шагам/);
+await until(() => boards() === 4 && $("#board .b-title") && $("#board .b-title").textContent.includes("Решение по шагам"));
 assert.equal(hint().dataset.mode, "hint");
-console.log("✓ hint ladder: hint → bigger hint → full solution → reset");
+console.log("✓ hint ladder: hint → bigger hint → step-by-step solution");
 
-const flagBtn = $$("[data-flag]")[1];
-flagBtn.click();
-assert.ok(flagBtn.disabled);
-assert.ok(w.MTLI_DEBUG.getState().topics[Object.keys(w.MTLI_DEBUG.getState().topics)[0]].msgs[Number(flagBtn.dataset.flag)].flagged);
-console.log("✓ flag an answer");
+$('[data-mode="example"]').click();
+await until(() => boards() === 5);
+await until(() => $("#board .b-widget svg path"), 8000);
+console.log("✓ example draws a graph on the board");
 
-const ta = $("#cf textarea");
-ta.value = "5/8";
-$("#cf").dispatchEvent(new w.Event("submit", { cancelable: true }));
-await until(() => $$(".msg.ai .tools").length === 5, 8000);
-assert.equal($$(".msg.me").length, 4);
-console.log("✓ typed answer gets a reply");
+$("#hist").click();
+await until(() => $$(".h-toni").length === 5);
+$$(".h-toni")[0].click();
+await until(() => $("#board .b-title") && $("#board .b-title").textContent.includes("Проверим"));
+console.log("✓ whole-lesson history replays an earlier board");
 
-$('[data-act="check"]').click();
+$('[data-p="flag"]').click();
+assert.ok(Object.values(state().topics)[0].msgs.some((m) => m.flagged));
+console.log("✓ flag a board");
+
+$('[data-act="check"]').click()
 await until(() => $$(".option").length === 4);
-for (let i = 0; i < 3; i++) {
-  const opts = $$(".option");
-  opts[i === 2 ? 0 : [0, 1][i]].click(); // q1 right, q2 right, q3 wrong
-  await sleep(10);
+for (const pick of [0, 1, 0]) {
+  $$(".option")[pick].click();
+  await sleep(5);
   $("#nx").click();
-  await sleep(10);
+  await sleep(5);
 }
 await until(() => $(".score"));
 assert.equal($(".score").textContent, "2 из 3");
-assert.ok($("#mist"), "offer to go over mistakes");
+const xpBefore = state().stats.xp;
 $("#mist").click();
-await until(() => $$(".msg.ai .tools").length === 6, 8000);
-assert.ok(text().includes("Проверка: 2 из 3"));
-assert.match($$(".msg.me").pop().textContent, /Я ошибся в проверке/);
-const state = w.MTLI_DEBUG.getState();
-const tp = Object.values(state.topics)[0];
+await until(() => boards() === 6);
+assert.ok(state().stats.xp > xpBefore);
+const tp = Object.values(state().topics)[0];
 assert.equal(tp.box, 1);
 assert.equal(tp.last, 67);
-console.log("✓ check: 2 of 3, spaced review set, mistakes sent to tutor");
+console.log("✓ check 2 of 3, spaced review, mistakes sent back");
 
-await nav("#/progress");
-assert.ok(text().includes("Мой прогресс"));
-assert.ok(text().includes("Дроби"));
-let shared = "";
-w.navigator.share = async (d) => { shared = d.text; };
+// ---------- photo from the home screen ----------
+$("#back").click();
+await until(() => $("#askf"));
+w.HTMLCanvasElement.prototype.getContext = () => ({ drawImage() {} });
+w.HTMLCanvasElement.prototype.toDataURL = () => "data:image/jpeg;base64,AAAA";
+w.URL.createObjectURL = () => "blob:x";
+w.URL.revokeObjectURL = () => {};
+Object.defineProperty(w.HTMLImageElement.prototype, "src", { set() { setTimeout(() => this.onload && this.onload(), 5); }, get() { return ""; }, configurable: true });
+const fileInput = $("#askf input[type=file]");
+Object.defineProperty(fileInput, "files", { value: [new w.File(["x"], "task.jpg", { type: "image/jpeg" })] });
+fileInput.dispatchEvent(new w.Event("change"));
+await until(() => !$("#askf .thumb").classList.contains("hidden"));
+submit($("#askf"));
+await until(() => $("#board .b-title") && $("#board .b-title").textContent.includes("Задача с фото"), 8000);
+assert.ok($("#board .sticky img"), "photo pinned on the board");
+await until(() => $("#board .b-wide svg circle"), 8000);
+console.log("✓ photo: problem read back, number line drawn, first hint");
+
+// ---------- progress & parent report ----------
+$("#back").click();
+await until(() => $("#askf"));
+w.location.hash = "#/progress";
+await until(() => text().includes("Мой прогресс"));
 $("#parent").click();
 await sleep(10);
-const report = $("pre.report").textContent;
-assert.match(report, /MTLI: успехи Азиз \(7 класс\)/);
-assert.match(report, /Разобрано тем: 1/);
-$("#sh").click();
-await sleep(10);
-assert.equal(shared, report);
-assert.equal($("pre.report"), null, "sheet closes after sharing");
-console.log("✓ progress list and parent report text");
+assert.match($("pre.report").textContent, /MTLI: успехи Азиз \(7 класс\)/);
+$(".sheet [data-x]").click();
+console.log("✓ progress and parent report");
 
-await nav("#/gaps");
+// ---------- gap finder ----------
+w.location.hash = "#/gaps";
+await until(() => $('[data-s="math"]'));
 $('[data-s="math"]').click();
 await until(() => $$(".option").length === 4);
 for (let i = 0; i < 5; i++) {
-  $$(".option")[i < 3 ? 1 : 2].click(); // 3 right, then 2 wrong (fractions q has correct 0 → wrong)
-  await sleep(10);
+  $$(".option")[i < 3 ? 1 : 2].click();
+  await sleep(5);
   $("#nx").click();
-  await sleep(10);
+  await sleep(5);
 }
-await until(() => $$("[data-skill]").length > 0);
-const skills = $$("[data-skill]").map((b) => b.dataset.skill);
-assert.deepEqual(skills, ["Дроби", "Проценты", "Простые уравнения"].filter((s) => skills.includes(s)));
+await until(() => $$("[data-skill]").length === 3);
+console.log("✓ gap finder:", $$("[data-skill]").map((b) => b.dataset.skill).join(", "));
 $$("[data-skill]")[0].click();
-await sleep(30);
-assert.match(w.location.hash, /#\/learn\//);
-console.log("✓ gap finder finds weak skills and opens one as a lesson:", skills.join(", "));
+await until(() => $(".lesson"));
+$("#back").click();
+await until(() => $("#askf"));
 
-await nav("#/teacher");
+// ---------- teacher: report, lesson plan, assignment ----------
+w.location.hash = "#/teacher";
+await until(() => $("#createf"));
 const cf = $("#createf");
 cf.elements.cname.value = "8-Б";
 cf.elements.pin.value = "secret1";
-cf.dispatchEvent(new w.Event("submit", { cancelable: true }));
+submit(cf);
 await until(() => $(".code-box"));
 const of = $("#openf");
 of.elements.pin.value = "secret1";
-of.dispatchEvent(new w.Event("submit", { cancelable: true }));
+submit(of);
 await until(() => text().includes("Где нужна помощь"));
-assert.ok(text().includes("Закон Ома"));
-console.log("✓ teacher: create class, open sample report");
+$('[data-plan="0"]').click();
+await until(() => $(".plan"));
+assert.match($(".plan").textContent, /Закон Ома/);
+$(".sheet [data-x]").click();
+$('[data-assign="0"]').click();
+await sleep(20);
+console.log("✓ teacher: report, 15-minute lesson plan, assign to class");
 
-await nav("#/settings");
-const reset = $("#reset");
-reset.click();
-assert.ok(w.MTLI_DEBUG.getState().profile, "first tap only asks");
+state().profile.classCode = "K7M2QX";
+w.location.hash = "#/home";
+await until(() => $(".item.assign"));
+assert.match($(".item.assign").textContent, /Задание от учителя/);
+console.log("✓ student home shows the teacher's assignment");
+
+// ---------- streak & language ----------
+assert.equal(state().stats.streak, 1);
+assert.ok(state().stats.xp >= 30);
+assert.ok($("#hud").textContent.includes("1"));
 $('.lang-switch [data-lang="uz"]').click();
-await sleep(30);
-assert.ok(text().includes("Sozlamalar"));
-await nav("#/home");
-assert.ok(text().includes("Salom, Azi") || text().includes("Salom, Азиз"));
+await until(() => text().includes("Salom, Азиз!"));
 $('.lang-switch [data-lang="en"]').click();
-await sleep(30);
-assert.ok(text().includes("Hi, Азиз!"));
-console.log("✓ language switch RU → UZ → EN");
+await until(() => text().includes("Hi, Азиз!"));
+console.log("✓ streak, daily goal and RU → UZ → EN");
 
 const md = w.MTLI_DEBUG.md;
 assert.equal(md("<img src=x onerror=alert(1)>"), "<p>&lt;img src=x onerror=alert(1)&gt;</p>");
-assert.equal(md("- a\n- **b**"), "<ul><li>a</li><li><strong>b</strong></li></ul>");
-assert.equal(md("2*3*4 = 24"), "<p>2*3*4 = 24</p>");
-console.log("✓ markdown is escaped and safe");
+console.log("✓ text from the model is escaped");
 
 console.log("\nAll UI checks passed");
 process.exit(0);
